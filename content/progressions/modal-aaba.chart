@@ -1,0 +1,11 @@
+title: Modal AABA (dorian, up a half step)
+key: Dm
+tempo: 136
+styles: swing, fusion
+tags: modal, jazz
+description: 16 bars of D dorian, 8 of Eb dorian, 8 of D dorian.
+
+[A]  | Dm7{dorian} | % | % | % | % | % | % | % |
+[A2] | Dm7{dorian} | % | % | % | % | % | % | % |
+[B]  | Ebm7{dorian} | % | % | % | % | % | % | % |
+[A3] | Dm7{dorian} | % | % | % | % | % | % | % |

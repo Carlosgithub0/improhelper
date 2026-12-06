@@ -1,0 +1,8 @@
+title: Baião in mixolydian
+key: D
+tempo: 120
+styles: baiao, xote, arrasta-pe
+tags: brazilian, forró, modal
+
+| D7{mixolydian} | % | C/D | % |
+| D7{lydian-dominant} | % | Em7 A7 | D7 |
