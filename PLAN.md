@@ -20,13 +20,12 @@ A personal practice tool for piano improvisation: generated backing tracks with 
 
 ## Scope
 
-### Live view (compact)
-- Current chord (large) and the next chord, each with its suggested scale name.
-- A thin keyboard strip, which can be hidden. Chord tones are filled, available tensions are outlined, and avoid notes are dimmed.
-- Bar and beat counter. In odd meters it shows the grouping, e.g. 7/8 as `2+2+3`.
-- Position in the form (a bar showing where you are in the chorus) and the chorus count.
-- Transport: play/stop, tempo, transpose, loop, count-in.
-- Mixer: drums, bass and harmony volumes. A collapsible panel.
+### Live view
+- **The main view is the whole form as a lead sheet:** four bars a row, chords spaced by their length, and the scale under each chord in small type (can be hidden). Section labels and simile marks (𝄎) are shown. The bar being played is highlighted, the chord sounding in it is coloured, and a thin line along the bottom shows the beat.
+- **A one-line strip above the sheet:** current chord and its scale, the next chord, key, chorus and bar, and beat dots.
+- **Later:** a thin keyboard strip (chord tones, tensions, avoid notes), which can be hidden.
+- Transport: play/stop, tempo, transpose, loop, count-in. The controls panel can be hidden so the sheet gets the full width.
+- Mixer: drums, bass and harmony volumes.
 - Practice modes: cycle through all 12 keys (circle of fourths, chromatic or random) after N choruses. Optional tempo ramp.
 - The screen stays awake while it plays.
 

@@ -6,6 +6,7 @@
   --fg: #f2f2f2;
   --muted: #8a8f98;
   --accent: #f5a524;
+  --now: rgba(245, 165, 36, 0.14);
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   background: var(--bg);
   color: var(--fg);
@@ -21,73 +22,177 @@ body {
   user-select: none;
 }
 
+button { font: inherit; color: inherit; cursor: pointer; }
+
+/* Layout: lead sheet on the left, controls on the right, play button under the controls. */
 .practice {
   display: grid;
-  grid-template-columns: 1fr minmax(260px, 340px);
-  gap: 16px;
-  min-height: 100vh;
-  padding: 16px;
+  grid-template-columns: 1fr minmax(240px, 300px);
+  grid-template-rows: 1fr auto;
+  grid-template-areas: 'stage controls' 'stage play';
+  gap: 12px;
+  height: 100vh;
+  padding: 12px;
 }
 
-@media (max-width: 760px), (orientation: portrait) {
-  .practice { grid-template-columns: 1fr; }
+.practice.panel-hidden { grid-template-columns: 1fr 140px; grid-template-areas: 'stage .' 'stage play'; }
+.practice.panel-hidden .controls { display: none; }
+
+@media (orientation: portrait), (max-width: 760px) {
+  .practice {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto auto;
+    grid-template-areas: 'stage' 'controls' 'play';
+    height: auto;
+    min-height: 100vh;
+  }
+  .practice .sheet { grid-template-rows: repeat(var(--rows, 4), minmax(64px, 120px)); }
+  .practice.panel-hidden { grid-template-columns: 1fr; grid-template-areas: 'stage' 'play'; }
 }
 
-.now {
+.stage {
+  grid-area: stage;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border-radius: 12px;
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* One-line status strip. */
+.strip {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  font-size: 1.05rem;
+  white-space: nowrap;
+}
+
+.now-chord b { font-size: 1.5rem; }
+.now-chord span { color: var(--accent); margin-left: 6px; }
+.next { color: var(--muted); }
+.next b { color: var(--fg); }
+.pos { color: var(--muted); font-size: 0.9rem; }
+.status { color: var(--muted); font-size: 0.85rem; margin-left: auto; }
+
+.beats { display: flex; gap: 6px; }
+.beats i { width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
+.beats i.on { background: var(--accent); }
+
+.ghost {
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+  color: var(--fg);
+}
+.ghost.off { color: var(--muted); text-decoration: line-through; }
+
+/* Lead sheet: 4 bars a row, rows share the available height. */
+.sheet {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(var(--rows, 4), minmax(56px, 1fr));
+  padding: 10px 14px 14px;
+  min-height: 0;
+  overflow: auto;
+}
+
+.bar {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  border-left: 2px solid var(--line);
+  padding: 0 4px;
+  min-width: 0;
+}
+.bar:nth-child(4n) { border-right: 2px solid var(--line); }
+.bar:last-child { border-right: 4px double var(--muted); }
+
+.bar.now { background: var(--now); }
+
+.cell {
+  flex: 1 1 0;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  align-items: center;
-  gap: 8px;
-  background: var(--panel);
-  border-radius: 12px;
-  padding: 24px;
-  min-height: 50vh;
-  position: relative;
+  padding: 2px 6px;
+  min-width: 0;
 }
 
-.meta {
-  position: absolute;
-  top: 16px;
-  left: 24px;
-  right: 24px;
-  display: flex;
-  justify-content: space-between;
+.sym {
+  font-size: clamp(1.1rem, 2.6vw, 2.2rem);
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.scl {
+  font-size: clamp(0.65rem, 1vw, 0.85rem);
   color: var(--muted);
-  font-size: 0.95rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.chord {
-  font-size: clamp(4rem, 13vw, 9rem);
+.no-scales .scl { display: none; }
+
+.cell.now .sym { color: var(--accent); }
+.cell.now .scl { color: var(--accent); opacity: 0.8; }
+
+.sheet.dense .sym { font-size: clamp(1rem, 2vw, 1.6rem); }
+
+.simile {
+  margin: auto;
+  font-size: 2rem;
+  color: var(--muted);
+}
+.bar.now .simile { color: var(--accent); }
+
+.section {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  font-size: 0.7rem;
   font-weight: 700;
-  line-height: 1;
-  color: var(--fg);
+  color: var(--bg);
+  background: var(--muted);
+  border-radius: 4px;
+  padding: 0 5px;
 }
 
-.scale { font-size: 1.6rem; color: var(--accent); min-height: 2rem; }
-
-.next { font-size: 1.4rem; color: var(--muted); }
-.next b { color: var(--fg); font-weight: 600; }
-
-.beats { display: flex; gap: 10px; min-height: 18px; margin-top: 12px; }
-.beats i { width: 16px; height: 16px; border-radius: 50%; background: var(--line); }
-.beats i.on { background: var(--accent); }
+/* Beat progress along the bottom of the current bar. */
+.progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: calc(var(--progress, 0) * 100%);
+  background: var(--accent);
+}
 
 .controls {
+  grid-area: controls;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   background: var(--panel);
   border-radius: 12px;
-  padding: 16px;
+  padding: 14px;
+  overflow: auto;
 }
 
 .controls label {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: 0.85rem;
 }
 
 .controls label span { color: var(--fg); }
@@ -100,18 +205,17 @@ select {
   background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 8px;
-  padding: 10px;
+  padding: 8px;
   font-size: 1rem;
 }
 
-input[type='range'] { accent-color: var(--accent); height: 28px; }
+input[type='range'] { accent-color: var(--accent); height: 26px; }
 
 .play {
-  margin-top: auto;
-  font: inherit;
+  grid-area: play;
   font-size: 1.4rem;
   font-weight: 700;
-  padding: 18px;
+  padding: 16px;
   border: 0;
   border-radius: 12px;
   background: var(--accent);
@@ -122,9 +226,9 @@ input[type='range'] { accent-color: var(--accent); height: 28px; }
 
 .build {
   position: fixed;
-  bottom: 4px;
-  left: 8px;
-  font-size: 0.7rem;
+  bottom: 2px;
+  right: 8px;
+  font-size: 0.65rem;
   color: var(--muted);
-  opacity: 0.6;
+  opacity: 0.5;
 }
