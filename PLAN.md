@@ -1,0 +1,106 @@
+# ImproHelper — Plan
+
+A personal practice tool for piano improvisation: generated backing tracks with a compact live view of chords and scales, plus a thorough reference library. It runs on an Android tablet on the piano's music stand.
+
+## Decisions
+
+| Topic | Decision | Why |
+|---|---|---|
+| Platform | **PWA** (installable web app) | Easy to use (home-screen icon, full screen, offline) and easy to update (push to GitHub → tablet picks it up). No app store, and it can be built and tested on a PC. |
+| Audio | **Generated** with Tone.js and sampled instruments | Each part gets its own volume slider, tempo and key change cleanly, and every progression becomes a backing track. |
+| Stack | TypeScript, Vite, Tone.js, abcjs (notation), Vitest | Small and well supported. No backend. |
+| Hosting | GitHub Pages, deployed by GitHub Actions on push to `main` | Updating means editing a file and pushing. |
+| Content | Plain-text files in `content/` | Adding a progression or lick means editing a text file, no code. This also works from GitHub's web editor on the tablet. |
+| MIDI | Built in later (Web MIDI in Chrome on Android); the design leaves room for it from day one | The piano supports MIDI. |
+
+## User profile (shapes the design)
+
+- Advanced player. The **live view stays compact**: it shows information without teaching. The **references are comprehensive**.
+- Musical tastes: jazz, fusion, prog rock, game music, classical, Brazilian (samba, forró). Content and styles lean that way.
+
+## Scope
+
+### Live view (compact)
+- Current chord (large) and the next chord, each with its suggested scale name.
+- A thin keyboard strip, which can be hidden. Chord tones are filled, available tensions are outlined, and avoid notes are dimmed.
+- Bar and beat counter. In odd meters it shows the grouping, e.g. 7/8 as `2+2+3`.
+- Position in the form (a bar showing where you are in the chorus) and the chorus count.
+- Transport: play/stop, tempo, transpose, loop, count-in.
+- Mixer: drums, bass and harmony volumes. A collapsible panel.
+- Practice modes: cycle through all 12 keys (circle of fourths, chromatic or random) after N choruses. Optional tempo ramp.
+- The screen stays awake while it plays.
+
+### Styles (backing generators)
+Each style defines drum, bass and comping patterns for one or more meters.
+
+- **Jazz:** medium swing, up-tempo swing, ballad, jazz waltz (3/4), latin jazz.
+- **Blues:** shuffle, slow blues.
+- **Funk:** straight 16ths, half-time.
+- **Brazilian:** samba (partido alto feel), bossa nova, forró (baião, xote, arrasta-pé).
+- **Fusion / prog / odd meters:** straight-8th fusion, plus 5/4, 7/4, 7/8 (2+2+3, 3+2+2), 9/8, 11/8 and 3/4 rock. Each style chooses its own groupings.
+- Risk: General MIDI soundfonts cover zabumba, pandeiro and surdo poorly. Plan to source specific samples or approximate them with other GM drums.
+
+### Reference library (comprehensive)
+- **Scales:** all modes of the major, melodic minor, harmonic minor and harmonic major scales; diminished (half-whole and whole-half); whole tone; augmented; bebop scales; pentatonics and hexatonics; Brazilian and other modes (e.g. the forró mixolydian ♭7 / lydian ♭7 flavour). Each page shows the intervals, the keyboard, the chords it fits, its characteristic notes and audio playback.
+- **Chord–scale table:** each chord quality → its scale options, ranked, with tensions and avoid notes.
+- **Progressions,** with roman-numeral analysis, playable in any style or key:
+  - Jazz: major and minor ii–V–I, I–vi–ii–V, rhythm changes, blues variants (basic, jazz, bird, minor), tritone substitutions, backdoor ii–V, Coltrane changes, generic forms in the style of standards.
+  - Modal and fusion: one-chord and two-chord vamps (dorian, lydian, phrygian, mixolydian ♭6), slash-chord and pedal sequences.
+  - Game and classical: Andalusian cadence, ♭VI–♭VII–I, chromatic mediants, circle-of-fifths sequences, Neapolitan, Picardy third, lydian "wonder" vamps.
+  - Brazilian: samba and bossa progressions, forró harmonic patterns.
+- **Licks:** grouped by context (ii–V, blues, bebop enclosures, pentatonic and outside playing, fusion and odd-meter phrases, Brazilian). Shown in notation, transposable and playable at any tempo.
+
+### Out of scope
+Recording or export, accounts and sync, real songs' lead sheets, editing content inside the app (content lives in text files).
+
+## Content format (draft)
+
+Progressions are chord charts written as text, one file each:
+
+```
+title: Minor blues
+tags: [blues, jazz]
+styles: [jazz-swing, slow-blues]
+key: C
+time: 4/4
+form: |
+  | Cm7      | Fm7      | Cm7      | Cm7       |
+  | Fm7      | Fm7      | Cm7      | Cm7       |
+  | Ab7      | G7alt    | Cm7 Ab7  | Dm7b5 G7  |
+```
+
+- A scale is chosen for each chord automatically from the chord–scale table. You can override it per chord: `Cm7{dorian}`.
+- Licks are ABC notation with metadata (context, chord, tags), which abcjs renders and plays.
+- Scales and chord–scale rules are JSON data.
+
+## Architecture
+
+```
+src/
+  theory/     notes, intervals, chords, scales, chord-symbol parser, chord→scale, transposition  (pure, unit-tested)
+  content/    loaders and parsers for the chart, lick and scale files
+  engine/     Tone.js transport, sample loading, mixer, style pattern generators
+  styles/     one module per style: drum, bass and comp patterns for each meter
+  ui/         live view, library browser, reference pages, settings
+  midi/       (later) Web MIDI input
+content/      progressions/, licks/, scales/
+```
+
+The visuals stay in time with the audio through the Tone.js Transport plus `Tone.Draw`, so the chord display changes exactly on the beat.
+
+## Phases
+
+1. **Skeleton.** Vite and TypeScript PWA, GitHub Actions deploy to Pages, installed on the tablet. *Done when an icon on the tablet opens the app full screen and offline.*
+2. **Theory engine.** Note and interval maths, chord-symbol parser, scales, chord→scale suggestions, transposition. Tests cover every chord quality we use.
+3. **Content pipeline.** The chart format parser, plus the first content: about 10 progressions and the core scales.
+4. **Playback engine.** Samples, transport, mixer, and the first two styles (medium swing, blues shuffle), including the count-in and loop.
+5. **Live view.** The compact layout for a tablet on a music stand: large chord symbols, the keyboard strip, beat and form indicators.
+   → **MVP: pick a progression, play it, practise over it.**
+6. **More styles.** Funk, samba, bossa, forró, jazz waltz, then the odd-meter and fusion grooves.
+7. **Reference library.** Scale explorer, chord–scale table, progression browser with analysis, licks with notation and playback. Fill in the content.
+8. **Practice features.** Key cycling, tempo ramp, remembered settings, keeping the screen awake.
+9. **MIDI input.** Show the notes you play on the keyboard strip, coloured by how they relate to the current chord (chord tone, tension or outside). Optional stats per chorus.
+
+## Open items
+- Source samples: a GM soundfont for the start, then Brazilian percussion.
+- Check the latency and audio quality of Tone.js on the tablet in Phase 4. This is the main technical risk.
