@@ -6,6 +6,7 @@ Add or edit files here and push to `main`; the app redeploys and the tablet pick
 
 ```
 title: Minor blues
+group: Blues            # library section; new names create new sections
 key: Cm                 # C, Eb, F#m, "C minor"…
 time: 4/4               # optional, default 4/4
 groups: 2+2+3           # optional beat grouping for odd meters

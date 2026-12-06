@@ -95,10 +95,19 @@ The visuals stay in time with the audio through the Tone.js Transport plus `Tone
 4. ✅ **Playback engine.** Samples, transport, mixer, and the first two styles (medium swing, blues shuffle), including the count-in and loop.
 5. ✅ **Live view.** The compact layout for a tablet on a music stand: large chord symbols, the keyboard strip, beat and form indicators.
    → **MVP: pick a progression, play it, practise over it.**
-6. **More styles.** Funk, samba, bossa, forró, jazz waltz, then the odd-meter and fusion grooves.
+6. ✅ **More styles.** Funk, samba, bossa, forró, jazz waltz, then the odd-meter and fusion grooves.
 7. **Reference library.** Scale explorer, chord–scale table, progression browser with analysis, licks with notation and playback. Fill in the content.
 8. **Practice features.** Key cycling, tempo ramp, remembered settings, keeping the screen awake.
 9. **MIDI input.** Show the notes you play on the keyboard strip, coloured by how they relate to the current chord (chord tone, tension or outside). Optional stats per chorus.
+
+## Added along the way
+- **Library and style pickers:** grouped, full-screen tiles instead of long menus. Charts declare `group:`.
+- **Pins:** up to 3 saved setups (chart, style, key, tempo, key plan, mix). The last setup and view toggles are restored at launch.
+- **Scale ideas (optional, "Ideas" button):** three levels for the current position:
+  - **chord:** the chord's own scales;
+  - **section:** the local ii–V–I, ii–V, V–I, tritone-sub cadence or vamp around the current chord, with one scale for the whole cadence; the bars are outlined on the sheet;
+  - **whole form:** scales ranked by how much of the harmony they cover.
+  Tapping an idea shows it on the keyboard, against the current chord.
 
 ## Open items
 - Source samples: a GM soundfont for the start, then Brazilian percussion.

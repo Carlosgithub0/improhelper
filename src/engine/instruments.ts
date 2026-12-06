@@ -23,6 +23,10 @@ function createSampled(ctx: AudioContext, kind: SoundKind, destination: AudioNod
       return Soundfont(ctx, { ...common, kit: 'MusyngKite', instrument: 'acoustic_grand_piano' });
     case 'rhodes':
       return Soundfont(ctx, { ...common, kit: 'MusyngKite', instrument: 'electric_piano_1' });
+    case 'nylon':
+      return Soundfont(ctx, { ...common, kit: 'MusyngKite', instrument: 'acoustic_guitar_nylon' });
+    case 'accordion':
+      return Soundfont(ctx, { ...common, kit: 'MusyngKite', instrument: 'accordion' });
     case 'upright':
       return Smolken(ctx, { ...common, instrument: 'Pizzicato' });
     case 'electric':

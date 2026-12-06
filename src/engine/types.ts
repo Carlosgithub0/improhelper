@@ -2,7 +2,25 @@ import type { Bar, Chart, ChartChord } from '../content/chart';
 
 export type Part = 'drums' | 'bass' | 'harmony';
 
-export type DrumSound = 'kick' | 'snare' | 'rim' | 'hatClosed' | 'hatOpen' | 'hatFoot' | 'ride' | 'crash';
+export type DrumSound =
+  | 'kick'
+  | 'snare'
+  | 'rim'
+  | 'hatClosed'
+  | 'hatOpen'
+  | 'hatFoot'
+  | 'ride'
+  | 'crash'
+  | 'bell'
+  | 'clave'
+  | 'shaker'
+  | 'surdo'
+  | 'surdoMute'
+  | 'tamborim'
+  | 'zabumba'
+  | 'bacalhau'
+  | 'triangle'
+  | 'triangleMute';
 
 /** One sound to play, positioned in beats (of the chart's time unit) from the start of the bar. */
 export interface NoteEvent {
@@ -44,7 +62,7 @@ export interface StyleState {
   lastVoicing?: readonly number[];
 }
 
-export type HarmonySound = 'piano' | 'rhodes';
+export type HarmonySound = 'piano' | 'rhodes' | 'nylon' | 'accordion';
 export type BassSound = 'upright' | 'electric';
 
 export interface Style {

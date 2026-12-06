@@ -36,6 +36,29 @@ export class DrumKit {
       case 'crash':
         this.noiseHit(t, vel * 0.3, 1.6, 'highpass', 4000);
         return this.cymbal(t, vel, 300, 1.6, 0.06);
+      case 'bell':
+        return this.tones(t, vel * 0.22, [562, 845], 'square', 0.28, 'bandpass', 800, 2);
+      case 'clave':
+        return this.tones(t, vel * 0.5, [2500], 'sine', 0.06);
+      case 'shaker':
+        return this.noiseHit(t, vel * 0.22, 0.06, 'bandpass', 6000, 1.2, 0.012);
+      case 'surdo':
+        return this.drum(t, vel, 78, 58, 0.7, 0.9);
+      case 'surdoMute':
+        return this.drum(t, vel * 0.6, 78, 62, 0.12, 0.9);
+      case 'zabumba':
+        this.noiseHit(t, vel * 0.25, 0.06, 'lowpass', 600);
+        return this.drum(t, vel, 100, 52, 0.32, 1);
+      case 'bacalhau':
+        this.noiseHit(t, vel * 0.35, 0.025, 'highpass', 3500);
+        return this.tones(t, vel * 0.25, [2300], 'square', 0.025, 'bandpass', 2300, 4);
+      case 'tamborim':
+        this.noiseHit(t, vel * 0.2, 0.03, 'highpass', 2500);
+        return this.tones(t, vel * 0.4, [780], 'triangle', 0.05);
+      case 'triangle':
+        return this.tones(t, vel * 0.09, [4150, 5480, 7930], 'sine', 0.9);
+      case 'triangleMute':
+        return this.tones(t, vel * 0.08, [4150, 5480, 7930], 'sine', 0.05);
     }
   }
 
@@ -64,18 +87,38 @@ export class DrumKit {
     return f;
   }
 
-  private noiseHit(t: number, peak: number, decay: number, type: BiquadFilterType, freq: number, q = 0.7): void {
+  private noiseHit(t: number, peak: number, decay: number, type: BiquadFilterType, freq: number, q = 0.7, attack = 0.002): void {
     const f = this.filter(type, freq, q);
-    this.noiseSource(t, decay).connect(f).connect(this.env(t, peak, decay));
+    this.noiseSource(t, decay).connect(f).connect(this.env(t, peak, decay, attack));
   }
 
   private kick(t: number, vel: number): void {
+    this.drum(t, vel, 115, 45, 0.38, 0.9);
+  }
+
+  /** A pitched membrane: sine sweeping from `from` to `to` Hz. */
+  private drum(t: number, vel: number, from: number, to: number, decay: number, level: number): void {
     const osc = this.ctx.createOscillator();
-    osc.frequency.setValueAtTime(115, t);
-    osc.frequency.exponentialRampToValueAtTime(45, t + 0.11);
-    osc.connect(this.env(t, vel * 0.9, 0.38));
+    osc.frequency.setValueAtTime(from, t);
+    osc.frequency.exponentialRampToValueAtTime(to, t + Math.min(0.12, decay));
+    osc.connect(this.env(t, vel * level, decay));
     osc.start(t);
-    osc.stop(t + 0.45);
+    osc.stop(t + decay + 0.08);
+  }
+
+  /** Fixed-pitch partials, optionally filtered (bells, claves, triangle). */
+  private tones(t: number, peak: number, freqs: number[], type: OscillatorType, decay: number, filter?: BiquadFilterType, freq = 1000, q = 1): void {
+    const g = this.env(t, peak, decay);
+    const dest = filter ? this.filter(filter, freq, q) : g;
+    if (filter) dest.connect(g);
+    for (const f of freqs) {
+      const o = this.ctx.createOscillator();
+      o.type = type;
+      o.frequency.value = f;
+      o.connect(dest);
+      o.start(t);
+      o.stop(t + decay + 0.05);
+    }
   }
 
   private snare(t: number, vel: number): void {

@@ -111,10 +111,15 @@ export function suggestScales(chord: Chord, opts: SuggestOptions = {}): ScaleCho
 
 /** Classify each scale note against the chord: chord tone, available tension, or avoid note. */
 export function describe(chord: Chord, scale: Scale): ScaleDegree[] {
+  return describeOn(chord, chord.root, scale);
+}
+
+/** Same as describe, for a scale built on any root (e.g. a key-wide scale over one chord). */
+export function describeOn(chord: Chord, root: Note, scale: Scale): ScaleDegree[] {
   const chordPcs = new Set(chordNotes(chord).map(pitchClass));
   const rootPc = pitchClass(chord.root);
   const isDominant = chord.kind === 'dominant';
-  return scaleNotes(chord.root, scale).map((note) => {
+  return scaleNotes(root, scale).map((note) => {
     const pc = pitchClass(note);
     const raw = intervalBetween(chord.root, note);
     if (chordPcs.has(pc)) {

@@ -29,6 +29,8 @@ export interface Bar {
 export interface Chart {
   readonly id: string;
   readonly title: string;
+  /** Library group, e.g. "Blues". */
+  readonly group: string;
   readonly key: Key;
   readonly time: TimeSignature;
   /** Beat grouping, e.g. [2, 2, 3] for 7/8. Sums to time.beats. */
@@ -64,6 +66,7 @@ const DEFAULT_GROUPS: Record<string, number[]> = {
  *
  * ```
  * title: Minor blues
+ * group: Blues          (optional, default "Other")
  * key: Cm
  * time: 4/4            (optional, default 4/4)
  * groups: 2+2+3        (optional; default depends on time)
@@ -168,6 +171,7 @@ export function parseChart(id: string, text: string): Chart {
   return {
     id,
     title,
+    group: get('group') || 'Other',
     key,
     time,
     groups,

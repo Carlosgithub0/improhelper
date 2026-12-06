@@ -1,0 +1,67 @@
+import type { StyleId } from '../content/styles';
+import type { KeyStep } from '../engine/keyPlan';
+import type { Part } from '../engine/types';
+
+/** Everything needed to get back to a practice situation. */
+export interface Setup {
+  readonly chart: string;
+  readonly style: StyleId;
+  /** Tonic as written in the key menu, e.g. "Eb". */
+  readonly key: string;
+  readonly tempo: number;
+  /** "0", "1", "2", "4" or "n" (then everyN). */
+  readonly every: string;
+  readonly everyN: number;
+  readonly step: KeyStep;
+  readonly customKeys: string;
+  readonly volumes: Record<Part, number>;
+}
+
+/** View preferences, kept across launches but not part of a pin. */
+export interface Prefs {
+  showScales: boolean;
+  showKeys: boolean;
+  showIdeas: boolean;
+  panelHidden: boolean;
+}
+
+export const MAX_PINS = 3;
+
+const LAST = 'improhelper.last';
+const PINS = 'improhelper.pins';
+const PREFS = 'improhelper.prefs';
+
+function read<T>(key: string): T | undefined {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function write(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* storage full or blocked: settings just won't persist */
+  }
+}
+
+export const loadLast = (): Setup | undefined => read<Setup>(LAST);
+export const saveLast = (s: Setup): void => write(LAST, s);
+
+export function loadPins(): (Setup | null)[] {
+  const pins = read<(Setup | null)[]>(PINS) ?? [];
+  return Array.from({ length: MAX_PINS }, (_, i) => pins[i] ?? null);
+}
+export const savePins = (pins: (Setup | null)[]): void => write(PINS, pins);
+
+export const loadPrefs = (): Prefs => ({
+  showScales: true,
+  showKeys: true,
+  showIdeas: false,
+  panelHidden: false,
+  ...read<Partial<Prefs>>(PREFS),
+});
+export const savePrefs = (p: Prefs): void => write(PREFS, p);

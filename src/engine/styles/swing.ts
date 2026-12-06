@@ -26,13 +26,13 @@ export function swingBar(ctx: BarContext, state: StyleState, opts: { walking: bo
   const { rng } = ctx;
 
   // Drums: ride "spang-a-lang", hi-hat on 2 and 4, feathered kick.
+  // In 3/4 (jazz waltz): ride "1, 2-and, 3", hi-hat on 2 and 3.
+  const waltz = beats === 3;
   for (let b = 0; b < beats; b++) {
-    const backbeat = b % 2 === 1;
+    const backbeat = waltz ? b > 0 : b % 2 === 1;
     ev.push({ part: 'drums', drum: 'ride', at: b, dur: 1, vel: backbeat ? 0.8 : 0.68 });
-    if (backbeat) {
-      ev.push({ part: 'drums', drum: 'ride', at: b + sw, dur: 0.5, vel: 0.5 });
-      ev.push({ part: 'drums', drum: 'hatFoot', at: b, dur: 0.2, vel: 0.65 });
-    }
+    if (waltz ? b === 1 : backbeat) ev.push({ part: 'drums', drum: 'ride', at: b + sw, dur: 0.5, vel: 0.5 });
+    if (backbeat) ev.push({ part: 'drums', drum: 'hatFoot', at: b, dur: 0.2, vel: 0.65 });
     ev.push({ part: 'drums', drum: 'kick', at: b, dur: 0.3, vel: 0.12 });
     if (rng() < 0.1) ev.push({ part: 'drums', drum: 'snare', at: b + sw, dur: 0.2, vel: 0.22 + rng() * 0.15 });
   }

@@ -84,6 +84,11 @@ export class LeadSheet {
     this.fit();
   }
 
+  /** Outline a group of bars (the section the scale helper is talking about). */
+  markArea(bars: readonly number[] | null): void {
+    this.bars.forEach((b, i) => b.classList.toggle('area', !!bars?.includes(i)));
+  }
+
   get rendered(): Chart | undefined {
     return this.chart;
   }

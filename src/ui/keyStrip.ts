@@ -1,10 +1,11 @@
 import type { ChartChord } from '../content/chart';
 import { scaleFor } from '../engine/harmony';
 import { chordNotes } from '../theory/chords';
-import { describe, type DegreeRole } from '../theory/chordScale';
+import { describeOn, type DegreeRole } from '../theory/chordScale';
 import { intervalBetween, intervalName } from '../theory/intervals';
 import type { Key } from '../theory/keys';
-import { pitchClass } from '../theory/notes';
+import { pitchClass, type Note } from '../theory/notes';
+import type { Scale } from '../theory/scales';
 
 const OCTAVES = 2;
 const WHITE_PCS = [0, 2, 4, 5, 7, 9, 11];
@@ -26,15 +27,18 @@ export interface KeyMark {
   readonly root: boolean;
 }
 
-/** Role of every pitch class for a chord and its scale: chord tone, tension or avoid note. */
-export function marksFor(cc: ChartChord | null, key: Key): Map<number, KeyMark> {
+/**
+ * Role of every pitch class for a chord and a scale: chord tone, tension or avoid note.
+ * The scale defaults to the chord's own; pass another (root + scale) to see it against the chord.
+ */
+export function marksFor(cc: ChartChord | null, key: Key, other?: { root: Note; scale: Scale }): Map<number, KeyMark> {
   const marks = new Map<number, KeyMark>();
   const chord = cc?.chord;
   if (!chord) return marks;
   const rootPc = pitchClass(chord.root);
-  const scale = scaleFor(cc!, key);
+  const scale = other?.scale ?? scaleFor(cc!, key);
   if (scale) {
-    for (const d of describe(chord, scale)) {
+    for (const d of describeOn(chord, other?.root ?? chord.root, scale)) {
       const pc = pitchClass(d.note);
       marks.set(pc, { role: d.role, label: d.label, root: pc === rootPc });
     }
@@ -85,8 +89,8 @@ export class KeyStrip {
     }));
   }
 
-  update(cc: ChartChord | null, key: Key): void {
-    const marks = marksFor(cc, key);
+  update(cc: ChartChord | null, key: Key, other?: { root: Note; scale: Scale }): void {
+    const marks = marksFor(cc, key, other);
     for (const k of this.keys) {
       const m = marks.get(k.pc);
       k.el.classList.remove('chord', 'tension', 'avoid', 'root');
