@@ -3,6 +3,7 @@ import type { StyleId } from '../content/styles';
 import type { Key } from '../theory/keys';
 import { DrumKit } from './drumkit';
 import { barContext, segmentsOf } from './harmony';
+import { NO_KEY_PLAN, changesAfter, chorusesUntilChange, nextKeyInPlan, type KeyPlan } from './keyPlan';
 import { loadVoice, type SoundKind, type Voice } from './instruments';
 import { getStyle } from './styles';
 import type { NoteEvent, Part, Style, StyleState } from './types';
@@ -16,6 +17,9 @@ export interface Position {
   readonly chord: ChartChord | null;
   readonly next: ChartChord | null;
   readonly chart: Chart;
+  /** Key coming up next, and in how many choruses (1 = after this one); null if none. */
+  readonly nextKey: Key | null;
+  readonly keyChangeIn: number | null;
 }
 
 export type PlayerStatus = 'stopped' | 'loading' | 'playing';
@@ -44,6 +48,9 @@ export class Player {
   private current?: Chart;
   private key?: Key;
   private pendingKey?: Key;
+  /** Next key chosen by the practice plan, fixed in advance so it can be shown. */
+  private plannedKey?: Key;
+  keyPlan: KeyPlan = NO_KEY_PLAN;
   private styleId: StyleId = 'swing';
   private style: Style = getStyle('swing');
   private state: StyleState = {};
@@ -72,6 +79,7 @@ export class Player {
     this.original = chart;
     this.key = key;
     this.pendingKey = undefined;
+    this.plannedKey = undefined;
     this.current = transposeChart(chart, key);
     this.bar = 0;
     this.chorus = 0;
@@ -86,6 +94,24 @@ export class Player {
       this.key = key;
       this.current = transposeChart(this.original, key);
     }
+  }
+
+  setKeyPlan(plan: KeyPlan): void {
+    this.keyPlan = plan;
+    this.plannedKey = undefined;
+  }
+
+  get currentKey(): Key | undefined {
+    return this.key;
+  }
+
+  /** What key comes next and when, for display. */
+  private upcoming(chorus: number): { nextKey: Key | null; keyChangeIn: number | null } {
+    if (this.pendingKey) return { nextKey: this.pendingKey, keyChangeIn: 1 };
+    const n = chorusesUntilChange(this.keyPlan, chorus);
+    if (n === null || !this.key) return { nextKey: null, keyChangeIn: null };
+    this.plannedKey ??= nextKeyInPlan(this.key, this.keyPlan);
+    return { nextKey: this.plannedKey, keyChangeIn: n };
   }
 
   async setStyle(id: StyleId): Promise<void> {
@@ -264,13 +290,20 @@ export class Player {
     const latency = (ctx.outputLatency || 0) + ctx.baseLatency;
     const barIndex = this.bar;
     const chorus = this.chorus;
+    const { nextKey, keyChangeIn } = this.upcoming(chorus);
+    // On the last bar before a key change, "next" is the first chord in the new key.
+    const lastBar = !countIn && barIndex === chart.bars.length - 1;
+    const formTop =
+      lastBar && keyChangeIn === 1 && nextKey && this.original
+        ? transposeChart(this.original, nextKey).bars[0]!.chords[0]!
+        : chart.bars[0]!.chords[0]!;
     for (let b = 0; b < chart.time.beats; b++) {
       const segIdx = segs.findIndex((s) => b >= s.start && b < s.start + s.beats);
       const seg = segs[segIdx]!;
       const nextSeg = segs[segIdx + 1];
       const nextChord = countIn
         ? chart.bars[0]!.chords[0]!
-        : (nextSeg?.chord ?? chart.bars[(barIndex + 1) % chart.bars.length]!.chords[0]!);
+        : (nextSeg?.chord ?? (lastBar ? formTop : chart.bars[barIndex + 1]!.chords[0]!));
       const pos: Position = {
         countIn,
         chorus,
@@ -279,6 +312,8 @@ export class Player {
         chord: countIn ? null : seg.chord,
         next: nextChord,
         chart,
+        nextKey,
+        keyChangeIn,
       };
       const t = barStart + b * spb;
       this.enqueue(t, () => {
@@ -295,11 +330,15 @@ export class Player {
     this.bar++;
     if (this.bar >= chart.bars.length) {
       this.bar = 0;
-      this.chorus++;
-      if (this.pendingKey && this.original) {
-        this.key = this.pendingKey;
+      const finished = this.chorus++;
+      let next: Key | undefined;
+      if (this.pendingKey) next = this.pendingKey;
+      else if (changesAfter(this.keyPlan, finished) && this.key) next = this.plannedKey ?? nextKeyInPlan(this.key, this.keyPlan);
+      if (next && this.original) {
+        this.key = next;
         this.pendingKey = undefined;
-        this.current = transposeChart(this.original, this.key);
+        this.plannedKey = undefined;
+        this.current = transposeChart(this.original, next);
       }
     }
   }

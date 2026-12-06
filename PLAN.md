@@ -26,7 +26,7 @@ A personal practice tool for piano improvisation: generated backing tracks with 
 - **Later:** a thin keyboard strip (chord tones, tensions, avoid notes), which can be hidden.
 - Transport: play/stop, tempo, transpose, loop, count-in. The controls panel can be hidden so the sheet gets the full width.
 - Mixer: drums, bass and harmony volumes.
-- Practice modes: cycle through all 12 keys (circle of fourths, chromatic or random) after N choruses. Optional tempo ramp.
+- Key practice: change key never, or after 1, 2, 4 or N choruses, moving up a 4th, up a 5th, a half step up or down, a whole step, a minor 3rd, randomly, or through a custom list of keys. The upcoming key shows in the strip, and flashes in the last two bars before the change. Optional tempo ramp (later).
 - The screen stays awake while it plays.
 
 ### Styles (backing generators)
@@ -89,11 +89,11 @@ The visuals stay in time with the audio through the Tone.js Transport plus `Tone
 
 ## Phases
 
-1. **Skeleton.** Vite and TypeScript PWA, GitHub Actions deploy to Pages, installed on the tablet. *Done when an icon on the tablet opens the app full screen and offline.*
-2. **Theory engine.** Note and interval maths, chord-symbol parser, scales, chord→scale suggestions, transposition. Tests cover every chord quality we use.
-3. **Content pipeline.** The chart format parser, plus the first content: about 10 progressions and the core scales.
-4. **Playback engine.** Samples, transport, mixer, and the first two styles (medium swing, blues shuffle), including the count-in and loop.
-5. **Live view.** The compact layout for a tablet on a music stand: large chord symbols, the keyboard strip, beat and form indicators.
+1. ✅ **Skeleton.** Vite and TypeScript PWA, GitHub Actions deploy to Pages, installed on the tablet. *Done when an icon on the tablet opens the app full screen and offline.*
+2. ✅ **Theory engine.** Note and interval maths, chord-symbol parser, scales, chord→scale suggestions, transposition. Tests cover every chord quality we use.
+3. ✅ **Content pipeline.** The chart format parser, plus the first content: about 10 progressions and the core scales.
+4. ✅ **Playback engine.** Samples, transport, mixer, and the first two styles (medium swing, blues shuffle), including the count-in and loop.
+5. ✅ **Live view.** The compact layout for a tablet on a music stand: large chord symbols, the keyboard strip, beat and form indicators.
    → **MVP: pick a progression, play it, practise over it.**
 6. **More styles.** Funk, samba, bossa, forró, jazz waltz, then the odd-meter and fusion grooves.
 7. **Reference library.** Scale explorer, chord–scale table, progression browser with analysis, licks with notation and playback. Fill in the content.

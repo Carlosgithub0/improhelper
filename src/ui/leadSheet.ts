@@ -28,14 +28,39 @@ export class LeadSheet {
   private current?: { bar: HTMLElement; chord?: HTMLElement };
   showScales = true;
 
-  constructor(private readonly el: HTMLElement) {}
+  constructor(private readonly el: HTMLElement) {
+    let pending = 0;
+    new ResizeObserver(() => {
+      cancelAnimationFrame(pending);
+      pending = requestAnimationFrame(() => this.fit());
+    }).observe(el);
+  }
+
+  /**
+   * Shrink chord type until every bar fits: one size for the whole sheet where possible
+   * (down to 70%), then individual crowded bars further.
+   */
+  fit(): void {
+    const overflow = (b: HTMLElement) => b.scrollWidth > b.clientWidth + 1;
+    this.el.style.setProperty('--fit', '1');
+    for (const b of this.bars) b.style.removeProperty('--fit');
+    const need = this.bars.map((b) => (overflow(b) ? b.clientWidth / b.scrollWidth : 1));
+    const global = Math.max(0.7, Math.min(1, ...need));
+    this.el.style.setProperty('--fit', String(global));
+    for (const b of this.bars) {
+      let s = global;
+      while (overflow(b) && s > 0.3) {
+        s *= 0.92;
+        b.style.setProperty('--fit', String(s));
+      }
+    }
+  }
 
   render(chart: Chart): void {
     this.chart = chart;
     this.current = undefined;
     const rows = Math.ceil(chart.bars.length / BARS_PER_ROW);
     this.el.style.setProperty('--rows', String(rows));
-    this.el.classList.toggle('dense', rows > 6);
     this.el.classList.toggle('no-scales', !this.showScales);
     this.el.innerHTML = chart.bars
       .map((bar, i) => {
@@ -46,7 +71,7 @@ export class LeadSheet {
         const chords = bar.chords
           .map((c, j) => {
             const scale = scaleFor(c, chart.key);
-            return `<div class="cell" data-j="${j}" style="flex-grow:${c.beats}">
+            return `<div class="cell" data-j="${j}" style="flex:${c.beats} 0 auto">
               <span class="sym">${prettySymbol(c.symbol)}</span>
               <span class="scl">${scale ? scale.name : ''}</span>
             </div>`;
@@ -56,6 +81,7 @@ export class LeadSheet {
       })
       .join('');
     this.bars = [...this.el.querySelectorAll<HTMLElement>('.bar')];
+    this.fit();
   }
 
   get rendered(): Chart | undefined {

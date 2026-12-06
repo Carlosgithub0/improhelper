@@ -41,13 +41,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @media (orientation: portrait), (max-width: 760px) {
   .practice {
     grid-template-columns: 1fr;
-    grid-template-rows: auto auto auto;
+    grid-template-rows: 1fr auto auto;
     grid-template-areas: 'stage' 'controls' 'play';
-    height: auto;
-    min-height: 100vh;
   }
-  .practice .sheet { grid-template-rows: repeat(var(--rows, 4), minmax(64px, 120px)); }
-  .practice.panel-hidden { grid-template-columns: 1fr; grid-template-areas: 'stage' 'play'; }
+  .practice .controls { max-height: 38vh; }
+  .practice.panel-hidden { grid-template-columns: 1fr; grid-template-rows: 1fr auto; grid-template-areas: 'stage' 'play'; }
 }
 
 .stage {
@@ -69,7 +67,33 @@ button { font: inherit; color: inherit; cursor: pointer; }
   border-bottom: 1px solid var(--line);
   font-size: 1.05rem;
   white-space: nowrap;
+  flex-wrap: wrap;
+  row-gap: 6px;
 }
+
+.keychange { color: var(--muted); font-size: 0.95rem; }
+.keychange.next { color: var(--accent); font-weight: 600; }
+.keychange.soon {
+  color: #111;
+  background: var(--accent);
+  border-radius: 6px;
+  padding: 2px 8px;
+  animation: pulse 0.8s ease-in-out infinite alternate;
+}
+@keyframes pulse { from { opacity: 1; } to { opacity: 0.6; } }
+
+input[type='text'], input[type='number'] {
+  font: inherit;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px;
+  font-size: 1rem;
+  width: 100%;
+}
+input.invalid { border-color: #c0504d; }
+[hidden] { display: none !important; }
 
 .now-chord b { font-size: 1.5rem; }
 .now-chord span { color: var(--accent); margin-left: 6px; }
@@ -96,7 +120,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   flex: 1;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  grid-template-rows: repeat(var(--rows, 4), minmax(56px, 1fr));
+  grid-template-rows: repeat(var(--rows, 4), minmax(56px, 150px));
+  align-content: start;
   padding: 10px 14px 14px;
   min-height: 0;
   overflow: auto;
@@ -109,30 +134,32 @@ button { font: inherit; color: inherit; cursor: pointer; }
   border-left: 2px solid var(--line);
   padding: 0 4px;
   min-width: 0;
+  overflow: hidden;
 }
 .bar:nth-child(4n) { border-right: 2px solid var(--line); }
 .bar:last-child { border-right: 4px double var(--muted); }
 
 .bar.now { background: var(--now); }
 
+/* Chords are never cut: a cell is at least as wide as its symbol, and the sheet shrinks
+   the type (--fit, set by LeadSheet.fit) when a bar is too crowded. */
 .cell {
-  flex: 1 1 0;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 2px 6px;
-  min-width: 0;
+  padding: 2px 5px;
 }
 
 .sym {
-  font-size: clamp(1.1rem, 2.6vw, 2.2rem);
+  font-size: calc(clamp(1.1rem, 2.6vw, 2.2rem) * var(--fit, 1));
   font-weight: 650;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
+/* Scale names never widen a cell (width 0 + min-width 100%), they truncate instead. */
 .scl {
+  width: 0;
+  min-width: 100%;
   font-size: clamp(0.65rem, 1vw, 0.85rem);
   color: var(--muted);
   white-space: nowrap;
@@ -144,8 +171,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 .cell.now .sym { color: var(--accent); }
 .cell.now .scl { color: var(--accent); opacity: 0.8; }
-
-.sheet.dense .sym { font-size: clamp(1rem, 2vw, 1.6rem); }
 
 .simile {
   margin: auto;
@@ -232,3 +257,26 @@ input[type='range'] { accent-color: var(--accent); height: 26px; }
   color: var(--muted);
   opacity: 0.5;
 }
+
+/* Keyboard strip: chord tones filled, tensions tinted, avoid notes dimmed red. */
+.keys {
+  border-top: 1px solid var(--line);
+  padding: 8px 14px 10px;
+}
+.keys[hidden] { display: none; }
+.keys svg { display: block; width: 100%; max-height: 130px; }
+.k rect { stroke: #0c0d10; stroke-width: 1; }
+.k.w rect { fill: #e9e9ec; }
+.k.b rect { fill: #24272d; }
+.k text { font-size: 10px; font-weight: 700; text-anchor: middle; pointer-events: none; }
+.k.w text { fill: #222; }
+.k.b text { fill: #fff; font-size: 8px; }
+.k.w.tension rect { fill: #f7dca6; }
+.k.b.tension rect { fill: #9a7631; }
+.k.chord rect { fill: var(--accent); }
+.k.chord text { fill: #111; }
+.k.w.avoid rect { fill: #e7c3c3; }
+.k.b.avoid rect { fill: #6b3a3a; }
+.k.avoid text { text-decoration: line-through; }
+.k.root rect { stroke: #fff; stroke-width: 2.5; }
+.k.b.root rect { stroke: #fff; }

@@ -1,0 +1,102 @@
+import type { ChartChord } from '../content/chart';
+import { scaleFor } from '../engine/harmony';
+import { chordNotes } from '../theory/chords';
+import { describe, type DegreeRole } from '../theory/chordScale';
+import { intervalBetween, intervalName } from '../theory/intervals';
+import type { Key } from '../theory/keys';
+import { pitchClass } from '../theory/notes';
+
+const OCTAVES = 2;
+const WHITE_PCS = [0, 2, 4, 5, 7, 9, 11];
+const BLACK_PCS: [number, number][] = [
+  [1, 0],
+  [3, 1],
+  [6, 3],
+  [8, 4],
+  [10, 5],
+]; // [pc, index of the white key it sits after]
+const W = 24;
+const H = 64;
+const BW = 15;
+const BH = 40;
+
+export interface KeyMark {
+  readonly role: DegreeRole;
+  readonly label: string;
+  readonly root: boolean;
+}
+
+/** Role of every pitch class for a chord and its scale: chord tone, tension or avoid note. */
+export function marksFor(cc: ChartChord | null, key: Key): Map<number, KeyMark> {
+  const marks = new Map<number, KeyMark>();
+  const chord = cc?.chord;
+  if (!chord) return marks;
+  const rootPc = pitchClass(chord.root);
+  const scale = scaleFor(cc!, key);
+  if (scale) {
+    for (const d of describe(chord, scale)) {
+      const pc = pitchClass(d.note);
+      marks.set(pc, { role: d.role, label: d.label, root: pc === rootPc });
+    }
+  }
+  // Chord tones the scale leaves out (e.g. the 5th under an altered scale) still count.
+  chord.intervals.forEach((iv, i) => {
+    const pc = pitchClass(chordNotes(chord)[i]!);
+    if (!marks.has(pc) || marks.get(pc)!.role !== 'chord') {
+      marks.set(pc, { role: 'chord', label: intervalName(iv), root: pc === rootPc });
+    }
+  });
+  if (chord.bass) {
+    const pc = pitchClass(chord.bass);
+    const m = marks.get(pc);
+    marks.set(pc, { role: m?.role ?? 'chord', label: m?.label ?? intervalName(intervalBetween(chord.root, chord.bass)), root: pc === rootPc });
+  }
+  return marks;
+}
+
+/** A two-octave keyboard showing the current chord's scale, labelled by degree. */
+export class KeyStrip {
+  private keys: { pc: number; el: SVGGElement; label: SVGTextElement }[] = [];
+
+  constructor(private readonly el: HTMLElement) {
+    const whites = 7 * OCTAVES;
+    const parts: string[] = [];
+    for (let o = 0; o < OCTAVES; o++) {
+      WHITE_PCS.forEach((pc, i) => {
+        const x = (o * 7 + i) * W;
+        parts.push(
+          `<g class="k w" data-pc="${pc}"><rect x="${x + 0.5}" y="0.5" width="${W - 1}" height="${H - 1}" rx="3"/><text x="${x + W / 2}" y="${H - 8}"></text></g>`,
+        );
+      });
+    }
+    for (let o = 0; o < OCTAVES; o++) {
+      for (const [pc, after] of BLACK_PCS) {
+        const x = (o * 7 + after + 1) * W - BW / 2;
+        parts.push(
+          `<g class="k b" data-pc="${pc}"><rect x="${x}" y="0" width="${BW}" height="${BH}" rx="2"/><text x="${x + BW / 2}" y="${BH - 7}"></text></g>`,
+        );
+      }
+    }
+    el.innerHTML = `<svg viewBox="0 0 ${whites * W} ${H}" preserveAspectRatio="xMidYMid meet">${parts.join('')}</svg>`;
+    this.keys = [...el.querySelectorAll<SVGGElement>('.k')].map((g) => ({
+      pc: Number(g.dataset.pc),
+      el: g,
+      label: g.querySelector('text')!,
+    }));
+  }
+
+  update(cc: ChartChord | null, key: Key): void {
+    const marks = marksFor(cc, key);
+    for (const k of this.keys) {
+      const m = marks.get(k.pc);
+      k.el.classList.remove('chord', 'tension', 'avoid', 'root');
+      if (m) k.el.classList.add(m.role);
+      if (m?.root) k.el.classList.add('root');
+      k.label.textContent = m ? m.label.replace(/b(?=\d)/g, '♭').replace(/#(?=\d)/g, '♯') : '';
+    }
+  }
+
+  setVisible(v: boolean): void {
+    this.el.hidden = !v;
+  }
+}
