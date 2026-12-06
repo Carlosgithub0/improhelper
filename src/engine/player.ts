@@ -1,0 +1,306 @@
+import { transposeChart, type Chart, type ChartChord } from '../content/chart';
+import type { StyleId } from '../content/styles';
+import type { Key } from '../theory/keys';
+import { DrumKit } from './drumkit';
+import { barContext, segmentsOf } from './harmony';
+import { loadVoice, type SoundKind, type Voice } from './instruments';
+import { getStyle } from './styles';
+import type { NoteEvent, Part, Style, StyleState } from './types';
+
+export interface Position {
+  readonly countIn: boolean;
+  readonly chorus: number;
+  readonly bar: number;
+  /** Beat within the bar, 0-based. */
+  readonly beat: number;
+  readonly chord: ChartChord | null;
+  readonly next: ChartChord | null;
+  readonly chart: Chart;
+}
+
+export type PlayerStatus = 'stopped' | 'loading' | 'playing';
+
+interface Queued {
+  readonly t: number;
+  readonly run: () => void;
+}
+
+const SCHEDULE_AHEAD = 0.2;
+const TICK_MS = 25;
+
+/**
+ * Plays a chart with a style. Each bar is generated just before it starts (so tempo,
+ * style and key changes land on the next bar), then events are dispatched to the
+ * audio graph a fraction of a second ahead, which keeps stop instant.
+ */
+export class Player {
+  private ctx?: AudioContext;
+  private master?: GainNode;
+  private buses?: Record<Part, GainNode>;
+  private kit?: DrumKit;
+  private readonly voices = new Map<SoundKind, Voice>();
+
+  private original?: Chart;
+  private current?: Chart;
+  private key?: Key;
+  private pendingKey?: Key;
+  private styleId: StyleId = 'swing';
+  private style: Style = getStyle('swing');
+  private state: StyleState = {};
+
+  tempo = 140;
+  countInBars = 1;
+  private readonly volumes: Record<Part, number> = { drums: 0.7, bass: 0.85, harmony: 0.6 };
+
+  private timer?: ReturnType<typeof setInterval>;
+  private queue: Queued[] = [];
+  private nextBarTime = 0;
+  private bar = 0;
+  private chorus = 0;
+  private countInLeft = 0;
+  private wakeLock?: WakeLockSentinel;
+
+  status: PlayerStatus = 'stopped';
+  onPosition?: (p: Position) => void;
+  onStatus?: (s: PlayerStatus, detail?: string) => void;
+
+  get chart(): Chart | undefined {
+    return this.current;
+  }
+
+  setChart(chart: Chart, key: Key = chart.key): void {
+    this.original = chart;
+    this.key = key;
+    this.pendingKey = undefined;
+    this.current = transposeChart(chart, key);
+    this.bar = 0;
+    this.chorus = 0;
+    this.state = {};
+  }
+
+  /** Change key; while playing it takes effect at the top of the next chorus. */
+  setKey(key: Key): void {
+    if (!this.original) return;
+    if (this.status === 'playing') this.pendingKey = key;
+    else {
+      this.key = key;
+      this.current = transposeChart(this.original, key);
+    }
+  }
+
+  async setStyle(id: StyleId): Promise<void> {
+    const style = getStyle(id);
+    if (this.status === 'playing') await this.loadSounds(style);
+    this.styleId = id;
+    this.style = style;
+  }
+
+  get currentStyle(): StyleId {
+    return this.styleId;
+  }
+
+  setVolume(part: Part, v: number): void {
+    this.volumes[part] = v;
+    if (this.buses && this.ctx) this.buses[part].gain.setTargetAtTime(v * v, this.ctx.currentTime, 0.02);
+  }
+
+  getVolume(part: Part): number {
+    return this.volumes[part];
+  }
+
+  private ensureAudio(): AudioContext {
+    if (this.ctx) return this.ctx;
+    const ctx = new AudioContext({ latencyHint: 'playback' });
+    const master = ctx.createGain();
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -10;
+    comp.ratio.value = 4;
+    master.connect(comp).connect(ctx.destination);
+    const bus = (p: Part) => {
+      const g = ctx.createGain();
+      g.gain.value = this.volumes[p] ** 2;
+      g.connect(master);
+      return g;
+    };
+    this.buses = { drums: bus('drums'), bass: bus('bass'), harmony: bus('harmony') };
+    this.kit = new DrumKit(ctx, this.buses.drums);
+    this.ctx = ctx;
+    this.master = master;
+    return ctx;
+  }
+
+  private async loadSounds(style: Style): Promise<void> {
+    const ctx = this.ensureAudio();
+    const need: [SoundKind, Part][] = [
+      [style.sounds.harmony, 'harmony'],
+      [style.sounds.bass, 'bass'],
+    ];
+    const missing = need.filter(([k]) => !this.voices.has(k));
+    if (!missing.length) return;
+    this.setStatus(this.status === 'playing' ? 'playing' : 'loading', 'Loading sounds…');
+    await Promise.all(
+      missing.map(async ([kind, part]) => {
+        this.voices.set(kind, await loadVoice(ctx, kind, this.buses![part]));
+      }),
+    );
+    const synth = [...this.voices.values()].filter((v) => !v.sampled).map((v) => v.kind);
+    this.setStatus(this.status, synth.length ? `Offline: synth ${synth.join(', ')}` : undefined);
+  }
+
+  async play(): Promise<void> {
+    if (!this.current || this.status !== 'stopped') return;
+    const ctx = this.ensureAudio();
+    // Resume inside the tap handler, before any await, so Android allows audio.
+    const resumed = ctx.resume();
+    this.status = 'loading';
+    await this.loadSounds(this.style);
+    await resumed;
+    if (this.status !== 'loading') return; // stopped while loading
+    this.master!.gain.cancelScheduledValues(ctx.currentTime);
+    this.master!.gain.setValueAtTime(1, ctx.currentTime);
+    this.bar = 0;
+    this.chorus = 0;
+    this.state = {};
+    this.countInLeft = this.countInBars;
+    this.queue = [];
+    this.nextBarTime = ctx.currentTime + 0.15;
+    this.timer = setInterval(() => this.tick(), TICK_MS);
+    this.setStatus('playing');
+    this.requestWakeLock();
+    this.tick();
+  }
+
+  stop(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = undefined;
+    this.queue = [];
+    if (this.ctx && this.master) {
+      const t = this.ctx.currentTime;
+      this.master.gain.cancelScheduledValues(t);
+      this.master.gain.setTargetAtTime(0, t, 0.03);
+    }
+    for (const v of this.voices.values()) v.stop();
+    this.wakeLock?.release().catch(() => {});
+    this.wakeLock = undefined;
+    this.setStatus('stopped');
+  }
+
+  private setStatus(s: PlayerStatus, detail?: string): void {
+    this.status = s;
+    this.onStatus?.(s, detail);
+  }
+
+  private requestWakeLock(): void {
+    navigator.wakeLock
+      ?.request('screen')
+      .then((l) => (this.wakeLock = l))
+      .catch(() => {});
+  }
+
+  /** Re-acquire the screen lock when the app comes back to the foreground. */
+  handleVisibility(): void {
+    if (document.visibilityState === 'visible' && this.status === 'playing' && !this.wakeLock) this.requestWakeLock();
+  }
+
+  private tick(): void {
+    const ctx = this.ctx!;
+    const horizon = ctx.currentTime + SCHEDULE_AHEAD;
+    while (this.nextBarTime < horizon + 0.1) this.scheduleBar();
+    let i = 0;
+    while (i < this.queue.length && this.queue[i]!.t < horizon) this.queue[i++]!.run();
+    if (i) this.queue = this.queue.slice(i);
+  }
+
+  private enqueue(t: number, run: () => void): void {
+    // Bars are generated in time order and each is short, so a sorted insert is cheap.
+    let i = this.queue.length;
+    while (i > 0 && this.queue[i - 1]!.t > t) i--;
+    this.queue.splice(i, 0, { t, run });
+  }
+
+  private scheduleBar(): void {
+    const ctx = this.ctx!;
+    const chart = this.current!;
+    const spb = 60 / this.tempo;
+    const barStart = this.nextBarTime;
+    const countIn = this.countInLeft > 0;
+    let events: NoteEvent[];
+    if (countIn) {
+      const starts = new Set<number>();
+      chart.groups.reduce((pos, g) => (starts.add(pos), pos + g), 0);
+      events = Array.from({ length: chart.time.beats }, (_, b) => ({
+        part: 'drums' as const,
+        drum: 'rim' as const,
+        at: b,
+        dur: 0.2,
+        vel: starts.has(b) ? 0.9 : 0.5,
+      }));
+    } else {
+      const bctx = barContext(chart, this.bar, this.chorus, this.tempo, Math.random);
+      events = this.style.bar(bctx, this.state);
+    }
+
+    const harmony = this.voices.get(this.style.sounds.harmony);
+    const bass = this.voices.get(this.style.sounds.bass);
+    for (const ev of events) {
+      const t = barStart + ev.at * spb;
+      const dur = ev.dur * spb;
+      if (ev.part === 'drums' && ev.drum) {
+        const drum = ev.drum;
+        this.enqueue(t, () => this.kit!.play(drum, t, ev.vel));
+      } else if (ev.midi) {
+        const voice = ev.part === 'bass' ? bass : harmony;
+        if (!voice) continue;
+        ev.midi.forEach((m, i) => {
+          // A few ms of spread so chords don't sound machine-stacked.
+          const tt = t + (ev.part === 'harmony' ? i * 0.006 + Math.random() * 0.004 : 0);
+          this.enqueue(tt, () => voice.play(m, tt, dur, ev.vel));
+        });
+      }
+    }
+
+    // Position updates for the UI, on each beat, aligned with what is heard.
+    const segs = segmentsOf(chart.bars[this.bar]!);
+    const latency = (ctx.outputLatency || 0) + ctx.baseLatency;
+    const barIndex = this.bar;
+    const chorus = this.chorus;
+    for (let b = 0; b < chart.time.beats; b++) {
+      const segIdx = segs.findIndex((s) => b >= s.start && b < s.start + s.beats);
+      const seg = segs[segIdx]!;
+      const nextSeg = segs[segIdx + 1];
+      const nextChord = countIn
+        ? chart.bars[0]!.chords[0]!
+        : (nextSeg?.chord ?? chart.bars[(barIndex + 1) % chart.bars.length]!.chords[0]!);
+      const pos: Position = {
+        countIn,
+        chorus,
+        bar: barIndex,
+        beat: b,
+        chord: countIn ? null : seg.chord,
+        next: nextChord,
+        chart,
+      };
+      const t = barStart + b * spb;
+      this.enqueue(t, () => {
+        const delay = Math.max(0, (t - ctx.currentTime + latency) * 1000);
+        setTimeout(() => this.status === 'playing' && this.onPosition?.(pos), delay);
+      });
+    }
+
+    this.nextBarTime += chart.time.beats * spb;
+    if (countIn) {
+      this.countInLeft--;
+      return;
+    }
+    this.bar++;
+    if (this.bar >= chart.bars.length) {
+      this.bar = 0;
+      this.chorus++;
+      if (this.pendingKey && this.original) {
+        this.key = this.pendingKey;
+        this.pendingKey = undefined;
+        this.current = transposeChart(this.original, this.key);
+      }
+    }
+  }
+}

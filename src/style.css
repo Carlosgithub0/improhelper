@@ -1,6 +1,8 @@
 :root {
   color-scheme: dark;
   --bg: #14161a;
+  --panel: #1d2026;
+  --line: #2c3038;
   --fg: #f2f2f2;
   --muted: #8a8f98;
   --accent: #f5a524;
@@ -19,13 +21,110 @@ body {
   user-select: none;
 }
 
-.shell {
+.practice {
   display: grid;
-  place-content: center;
-  text-align: center;
+  grid-template-columns: 1fr minmax(260px, 340px);
+  gap: 16px;
   min-height: 100vh;
+  padding: 16px;
 }
 
-h1 { margin: 0; font-size: 3rem; color: var(--accent); }
+@media (max-width: 760px), (orientation: portrait) {
+  .practice { grid-template-columns: 1fr; }
+}
 
-.muted { color: var(--muted); }
+.now {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  background: var(--panel);
+  border-radius: 12px;
+  padding: 24px;
+  min-height: 50vh;
+  position: relative;
+}
+
+.meta {
+  position: absolute;
+  top: 16px;
+  left: 24px;
+  right: 24px;
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.chord {
+  font-size: clamp(4rem, 13vw, 9rem);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--fg);
+}
+
+.scale { font-size: 1.6rem; color: var(--accent); min-height: 2rem; }
+
+.next { font-size: 1.4rem; color: var(--muted); }
+.next b { color: var(--fg); font-weight: 600; }
+
+.beats { display: flex; gap: 10px; min-height: 18px; margin-top: 12px; }
+.beats i { width: 16px; height: 16px; border-radius: 50%; background: var(--line); }
+.beats i.on { background: var(--accent); }
+
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: var(--panel);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.controls label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.controls label span { color: var(--fg); }
+
+select, input[type='range'] { width: 100%; }
+
+select {
+  font: inherit;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px;
+  font-size: 1rem;
+}
+
+input[type='range'] { accent-color: var(--accent); height: 28px; }
+
+.play {
+  margin-top: auto;
+  font: inherit;
+  font-size: 1.4rem;
+  font-weight: 700;
+  padding: 18px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--accent);
+  color: #111;
+}
+
+.play.active { background: var(--line); color: var(--fg); }
+
+.build {
+  position: fixed;
+  bottom: 4px;
+  left: 8px;
+  font-size: 0.7rem;
+  color: var(--muted);
+  opacity: 0.6;
+}
