@@ -1,0 +1,12 @@
+title: Half-whole diminished
+context: Dominant colours
+key: F
+tempo: 140
+feel: swing
+tags: diminished, 13♭9
+description: C half-whole: ♭9, 3, 5, ♭7, 13, ♯11, ♯9, root, then the 3rd of F.
+---
+M:4/4
+L:1/8
+K:F
+"C7b9" _degb a^f_ec | "Fmaj7" A2 c2 e4 |]

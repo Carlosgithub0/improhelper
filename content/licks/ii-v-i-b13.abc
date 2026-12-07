@@ -1,0 +1,12 @@
+title: ♭13 resolving down
+context: Major ii–V–I
+key: F
+tempo: 150
+feel: swing
+tags: bebop, ♭13, guide tones
+description: The V7 line climbs the arpeggio to the 7th, then falls through the ♭13 and the 5th; E, the 3rd of C7, resolves up to F.
+---
+M:4/4
+L:1/8
+K:F
+"Gm7" GABc dfed | "C7" cegb _agfe | "Fmaj7" f2 A2 c4 |]

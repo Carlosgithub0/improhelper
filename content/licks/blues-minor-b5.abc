@@ -1,0 +1,12 @@
+title: Minor blues with ♭5
+context: Blues
+key: Cm
+tempo: 110
+feel: swing
+tags: minor blues, blue note
+description: Minor blues scale with the ♭5 passing up, then F dorian on the iv chord.
+---
+M:4/4
+L:1/8
+K:Cm
+"Cm7" CEF^F GBc2 | "Fm7" A2 GFEDC2 |]

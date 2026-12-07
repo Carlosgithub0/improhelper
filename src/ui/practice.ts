@@ -11,6 +11,7 @@ import { noteName, pitchClass } from '../theory/notes';
 import { KeyStrip } from './keyStrip';
 import { LeadSheet, prettySymbol } from './leadSheet';
 import { openPicker } from './picker';
+import { openReference } from './reference';
 import { MAX_PINS, loadLast, loadPins, loadPrefs, saveLast, savePins, savePrefs, type Setup } from './setups';
 
 type Level = 'chord' | 'section' | 'form';
@@ -33,6 +34,7 @@ export function mountPractice(root: HTMLElement): void {
           <div class="beats" id="beats"></div>
           <div class="keychange" id="keychange"></div>
           <div class="status" id="status"></div>
+          <button id="libBtn" class="ghost" title="Scales, chords, progressions and licks">Library</button>
           <button id="ideasBtn" class="ghost" title="Scale ideas">Ideas</button>
           <button id="scalesBtn" class="ghost" title="Scale names on the sheet">Scales</button>
           <button id="keysBtn" class="ghost" title="Keyboard">Keys</button>
@@ -351,6 +353,11 @@ export function mountPractice(root: HTMLElement): void {
       changed();
     };
   }
+  $('libBtn').onclick = () =>
+    openReference({
+      player,
+      practice: (id, key) => applySetup({ ...currentSetup(), chart: id, key, style: getProgression(id)?.styles[0] ?? style, tempo: getProgression(id)?.tempo ?? Number(tempo.value) }),
+    });
   playBtn.onclick = () => (player.status === 'stopped' ? void player.play() : player.stop());
 
   // ---------- View toggles ----------

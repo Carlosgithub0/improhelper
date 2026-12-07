@@ -1,0 +1,12 @@
+title: Heroic ♭VI–♭VII–I
+context: Game & classical
+key: C
+tempo: 120
+feel: straight
+tags: lydian, ♭VI ♭VII I, game
+description: Major-seventh colours on A♭ and B♭ (their lydian/major scales), arriving on the 3rd of C.
+---
+M:4/4
+L:1/8
+K:C
+"Ab" _Ac_eg f_ec2 | "Bb" _Bdfa gfd2 | "C" e4 g4 |]

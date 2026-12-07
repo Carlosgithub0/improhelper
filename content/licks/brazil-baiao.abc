@@ -1,0 +1,12 @@
+title: Baião: mixolydian ♯4
+context: Brazilian
+key: D
+tempo: 120
+feel: straight
+tags: baião, forró, lydian dominant
+description: The nordestino scale (mixolydian with ♯4) on D7; the G♯ gives the north-eastern colour.
+---
+M:4/4
+L:1/8
+K:Dmix
+"D7" DEF^G ABcA | ^GFED- D4 |]

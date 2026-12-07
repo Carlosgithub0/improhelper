@@ -1,0 +1,12 @@
+title: ii–V chain (Bird blues)
+context: Blues
+key: F
+tempo: 190
+feel: swing
+tags: bebop, Bird blues, guide tones
+description: Two-beat ii–V cells moving down a whole step; each cell lands on a guide tone of the next chord.
+---
+M:4/4
+L:1/8
+K:F
+"Dm7" dfac' "G7" =bafd | "Cm7" _egbd' "F7" c'af_e | "Bb7" d4 z4 |]

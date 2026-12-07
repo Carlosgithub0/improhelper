@@ -1,4 +1,4 @@
-import type { Bar, Chart } from '../content/chart';
+import type { Bar, Chart, ChartChord } from '../content/chart';
 import { scaleFor } from '../engine/harmony';
 import type { Position } from '../engine/player';
 
@@ -27,6 +27,8 @@ export class LeadSheet {
   private bars: HTMLElement[] = [];
   private current?: { bar: HTMLElement; chord?: HTMLElement };
   showScales = true;
+  /** Text under each chord; the chord's scale when not set (e.g. roman numerals in the library). */
+  subText?: (cc: ChartChord, bar: number, index: number) => string;
 
   constructor(private readonly el: HTMLElement) {
     let pending = 0;
@@ -70,10 +72,10 @@ export class LeadSheet {
         }
         const chords = bar.chords
           .map((c, j) => {
-            const scale = scaleFor(c, chart.key);
+            const sub = this.subText ? this.subText(c, i, j) : (scaleFor(c, chart.key)?.name ?? '');
             return `<div class="cell" data-j="${j}" style="flex:${c.beats} 0 auto">
               <span class="sym">${prettySymbol(c.symbol)}</span>
-              <span class="scl">${scale ? scale.name : ''}</span>
+              <span class="scl">${sub}</span>
             </div>`;
           })
           .join('');

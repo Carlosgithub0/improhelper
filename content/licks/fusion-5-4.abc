@@ -1,0 +1,12 @@
+title: 5/4 (3+2) dorian line
+context: Modal & fusion
+key: Cm
+tempo: 170
+feel: swing
+tags: odd meter, 5/4, dorian
+description: Cm9 arpeggio over the three-beat group, then a turn back down in the two-beat group.
+---
+M:5/4
+L:1/8
+K:Cdor
+"Cm9" CEGBd2 cBG2 | FGAcB2 AG E2 |]

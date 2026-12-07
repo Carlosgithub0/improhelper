@@ -1,0 +1,12 @@
+title: 7/8 cell (2+2+3)
+context: Modal & fusion
+key: Em
+tempo: 210
+feel: straight
+tags: odd meter, 7/8, dorian
+description: Two two-note pairs and a three-note group per bar, so the line follows the 2+2+3 pulse.
+---
+M:7/8
+L:1/8
+K:Edor
+"Em9" EB ^Fd BAG | GA Bd edB |]

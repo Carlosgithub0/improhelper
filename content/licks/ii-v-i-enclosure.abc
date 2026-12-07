@@ -1,0 +1,12 @@
+title: Enclosure into the 3rd
+context: Major ii–V–I
+key: C
+tempo: 160
+feel: swing
+tags: bebop, enclosure, ♭9
+description: Dorian run, a ♭9 on the V, then F and D♯ close in on E, the 3rd of the I chord.
+---
+M:4/4
+L:1/8
+K:C
+"Dm7" DEFA cBAF | "G7" GBdf _agf^d | "Cmaj7" e2 gb- b4 |]

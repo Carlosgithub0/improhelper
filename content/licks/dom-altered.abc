@@ -1,0 +1,12 @@
+title: Altered scale descent
+context: Dominant colours
+key: C
+tempo: 150
+feel: swing
+tags: altered, ♭9, ♯9
+description: G altered from the 3rd: B, D♭, E♭, F, A♭ and back; the ♭9 (D♭) resolves to the root of C.
+---
+M:4/4
+L:1/8
+K:C
+"G7alt" B_d_ef _af_e_d | "Cmaj7" c4 z4 |]

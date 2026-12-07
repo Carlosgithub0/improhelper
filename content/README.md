@@ -34,6 +34,29 @@ In odd meters the number of slots must divide the beat count: in 7/8, write `| E
 
 Styles: `swing`, `swing-up`, `ballad`, `jazz-waltz`, `latin-jazz`, `blues-shuffle`, `slow-blues`, `funk`, `funk-halftime`, `samba`, `bossa`, `baiao`, `xote`, `arrasta-pe`, `fusion`, `odd-meter`.
 
+## Licks: `licks/<id>.abc`
+
+A header, a line with `---`, then the music in [ABC notation](https://abcnotation.com/wiki/abc:standard:v2.1) (no `X:` or `T:` needed).
+
+```
+title: Enclosure into the 3rd
+context: Major ii–V–I     # library section
+key: C                    # the key it's written in; the app transposes from here
+tempo: 160                # optional, default 120
+feel: swing               # swing (default) or straight
+tags: bebop, enclosure
+description: Optional sentence on what to listen for.
+---
+M:4/4
+L:1/8
+K:C
+"Dm7" DEFA cBAF | "G7" GBdf _agf^d | "Cmaj7" e2 gb- b4 |]
+```
+
+Quick ABC: `C D E` are the octave from middle C, `c d e` the one above, `C,` an octave lower, `c'` higher. `^` sharp, `_` flat, `=` natural (they last to the end of the bar). With `L:1/8`, a plain note is an eighth, `C2` a quarter, `C/` a sixteenth, `(3CDE` a triplet, `z` a rest, `C-C` a tie. Chord symbols go in quotes before a note.
+
+The tests check every lick: no ABC warnings, every bar the right length, and each chord symbol on a note (not on a rest or a tied note), since that's where the backing chord starts.
+
 ## Scales: `scales.json`
 
 Each scale has an `id`, a `name`, `aliases`, a `family`, a `mode` number (or `null`) and its `degrees`, e.g. `"1 2 b3 4 5 6 b7"`.

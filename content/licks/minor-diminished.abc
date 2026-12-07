@@ -1,0 +1,12 @@
+title: Diminished arpeggio on V7♭9
+context: Minor ii–V–i
+key: Am
+tempo: 150
+feel: swing
+tags: diminished, ♭9, ♭13
+description: G♯–B–D–F (the diminished 7th on the 3rd) outlines E7♭9; the ♭13 (C) falls to B, then up to the 3rd of Am.
+---
+M:4/4
+L:1/8
+K:Am
+"Bm7b5" Bdfa gfdB | "E7b9" ^GBdf edcB | "Am6" c2 A2 ^F E- E2 |]

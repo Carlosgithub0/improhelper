@@ -1,0 +1,12 @@
+title: Quartal stacks in dorian
+context: Modal & fusion
+key: Dm
+tempo: 150
+feel: straight
+tags: quartal, dorian, modal
+description: Stacks of fourths walked up D dorian: D–G–C, E–A–D, F–B–E, G–C–F.
+---
+M:4/4
+L:1/8
+K:Ddor
+"Dm7" DGc2 EAd2 | FBe2 Gcf2 |]

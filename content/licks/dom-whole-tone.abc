@@ -1,0 +1,12 @@
+title: Whole-tone into the I
+context: Dominant colours
+key: G
+tempo: 140
+feel: swing
+tags: whole tone, augmented
+description: D whole-tone up to C and back; the ♯5 (A♯) and the 3rd (F♯) close in on G.
+---
+M:4/4
+L:1/8
+K:G
+"D7#5" de f^g ^ac' ^af | "Gmaj7" g2 d2 B4 |]

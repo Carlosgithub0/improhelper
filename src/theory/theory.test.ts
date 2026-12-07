@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   SCALES,
   addInterval,
+  alterations,
+  romanNumeral,
+  scaleSevenths,
   cycleKeys,
   findScale,
   getScale,
@@ -240,5 +243,33 @@ describe('keys and transposition', () => {
     expect(t('Dm7/G', 'C', 'Ab')).toBe('Bbm7/Eb');
     expect(t('Ab7', 'C', 'Gb')).toBe('D7');
     expect(t('Cmaj7', 'C', 'F#')).toBe('F#maj7');
+  });
+});
+
+describe('roman numerals', () => {
+  const C = parseKey('C');
+  const rn = (s: string, key = C, next?: string) => romanNumeral(parseChord(s), key, next ? parseChord(next) : null);
+  it('names diatonic and borrowed chords', () => {
+    expect(rn('Dm7')).toBe('IIm7');
+    expect(rn('G7', C, 'Cmaj7')).toBe('V7');
+    expect(rn('Abmaj7')).toBe('♭VImaj7');
+    expect(rn('Bb7', C, 'Cmaj7')).toBe('♭VII7');
+    expect(rn('Ebmaj7', parseKey('Cm'))).toBe('♭IIImaj7');
+    expect(rn('Dm7b5', parseKey('Cm'))).toBe('IIm7♭5');
+  });
+  it('names secondary dominants and tritone subs by their target', () => {
+    expect(rn('A7', C, 'Dm7')).toBe('V7/ii');
+    expect(rn('D7', C, 'G7')).toBe('V7/V');
+    expect(rn('Db7', C, 'Cmaj7')).toBe('subV7');
+    expect(rn('Eb7', C, 'Dm7')).toBe('subV7/ii');
+  });
+  it('stacks sevenths on scale degrees', () => {
+    expect(scaleSevenths(parseNote('C'), getScale('ionian')).map((c) => c.symbol)).toEqual(['Cmaj7', 'Dm7', 'Em7', 'Fmaj7', 'G7', 'Am7', 'Bm7b5']);
+    expect(scaleSevenths(parseNote('A'), getScale('melodic-minor')).map((c) => c.symbol)).toEqual(['AmMaj7', 'Bm7', 'Cmaj7#5', 'D7', 'E7', 'F#m7b5', 'G#m7b5']);
+    expect(scaleSevenths(parseNote('C'), getScale('major-pentatonic'))).toEqual([]);
+  });
+  it('lists alterations from the major scale', () => {
+    expect(alterations(getScale('dorian'))).toEqual(['b3', 'b7']);
+    expect(alterations(getScale('lydian-dominant'))).toEqual(['#4', 'b7']);
   });
 });

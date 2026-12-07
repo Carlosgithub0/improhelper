@@ -1,0 +1,12 @@
+title: Lydian triad pair
+context: Modal & fusion
+key: C
+tempo: 120
+feel: straight
+tags: lydian, triad pairs, upper structure
+description: C and D triads together give C lydian: the D triad on top is the 9, ♯11 and 13.
+---
+M:4/4
+L:1/8
+K:C
+"Cmaj7#11" CEGB d^fa2 | gedB ^FAG2 |]

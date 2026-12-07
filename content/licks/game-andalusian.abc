@@ -1,0 +1,12 @@
+title: Phrygian dominant run
+context: Game & classical
+key: Am
+tempo: 130
+feel: straight
+tags: phrygian dominant, flamenco, cadence
+description: The Andalusian cadence: F, then E phrygian dominant (E F G♯ A B C D) settling on A.
+---
+M:4/4
+L:1/8
+K:Am
+"F" FAcf ecAF | "E7" EF^GA BcdB | "Am" c^GA2 z4 |]

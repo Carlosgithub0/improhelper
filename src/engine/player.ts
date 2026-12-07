@@ -22,6 +22,18 @@ export interface Position {
   readonly keyChangeIn: number | null;
 }
 
+/** A note for the reference pages' playback (scales, licks), timed in seconds from the start. */
+export interface PreviewNote {
+  readonly midi: number;
+  readonly t: number;
+  readonly dur: number;
+  readonly vel: number;
+  /** Melody notes light up the keyboard; accompaniment doesn't. */
+  readonly comp?: boolean;
+  /** Caller's reference, e.g. the note's position in the ABC source. */
+  readonly tag?: number;
+}
+
 export type PlayerStatus = 'stopped' | 'loading' | 'playing';
 
 interface Queued {
@@ -66,6 +78,11 @@ export class Player {
   private chorus = 0;
   private countInLeft = 0;
   private wakeLock?: WakeLockSentinel;
+
+  private previewBus?: GainNode;
+  private previewVoice?: Promise<Voice>;
+  private previewTimers: ReturnType<typeof setTimeout>[] = [];
+  private previewRun = 0;
 
   status: PlayerStatus = 'stopped';
   onPosition?: (p: Position) => void;
@@ -209,6 +226,46 @@ export class Player {
     this.wakeLock?.release().catch(() => {});
     this.wakeLock = undefined;
     this.setStatus('stopped');
+  }
+
+  /**
+   * Play a short phrase on the piano, on top of the backing track if it is running.
+   * onNote fires as each melody note sounds; onEnd when the phrase is over (not when stopped).
+   */
+  async preview(notes: readonly PreviewNote[], onNote?: (n: PreviewNote) => void, onEnd?: () => void): Promise<void> {
+    const ctx = this.ensureAudio();
+    const resumed = ctx.resume();
+    this.stopPreview();
+    const run = this.previewRun;
+    if (!this.previewBus) {
+      this.previewBus = ctx.createGain();
+      this.previewBus.gain.value = 0.8;
+      this.previewBus.connect(this.master!);
+    }
+    this.previewVoice ??= loadVoice(ctx, 'piano', this.previewBus);
+    const voice = await this.previewVoice;
+    await resumed;
+    if (run !== this.previewRun) return; // stopped or replaced while loading
+    if (this.status === 'stopped') {
+      this.master!.gain.cancelScheduledValues(ctx.currentTime);
+      this.master!.gain.setValueAtTime(1, ctx.currentTime);
+    }
+    const t0 = ctx.currentTime + 0.08;
+    const latency = (ctx.outputLatency || 0) + ctx.baseLatency;
+    let end = 0;
+    for (const n of notes) {
+      voice.play(n.midi, t0 + n.t, n.dur, n.vel);
+      end = Math.max(end, n.t + n.dur);
+      if (onNote && !n.comp) this.previewTimers.push(setTimeout(() => onNote(n), (0.08 + n.t + latency) * 1000));
+    }
+    this.previewTimers.push(setTimeout(() => onEnd?.(), (0.08 + end + latency) * 1000));
+  }
+
+  stopPreview(): void {
+    this.previewRun++;
+    this.previewTimers.forEach(clearTimeout);
+    this.previewTimers = [];
+    void this.previewVoice?.then((v) => v.stop());
   }
 
   private setStatus(s: PlayerStatus, detail?: string): void {

@@ -96,7 +96,11 @@ The visuals stay in time with the audio through the Tone.js Transport plus `Tone
 5. ✅ **Live view.** The compact layout for a tablet on a music stand: large chord symbols, the keyboard strip, beat and form indicators.
    → **MVP: pick a progression, play it, practise over it.**
 6. ✅ **More styles.** Funk, samba, bossa, forró, jazz waltz, then the odd-meter and fusion grooves.
-7. **Reference library.** Scale explorer, chord–scale table, progression browser with analysis, licks with notation and playback. Fill in the content.
+7. ✅ **Reference library.** "Library" button, over the practice screen (the backing keeps playing):
+   - **Scales:** any root; degrees, how it differs from major, keyboard, play up and down, seventh chords in the scale, chords it's a first choice for, other modes with the same notes.
+   - **Chord → scale:** 19 chord types on any root, ranked scales with avoid notes; tap one to explore it.
+   - **Progressions:** the lead sheet in any key with roman numerals (secondary dominants and tritone subs named by target), cadences and key areas outlined on the sheet, whole-form scales, "Practise this".
+   - **Licks:** 22 original licks in ABC (`content/licks`), notation transposed to any key, playback with chords, tempo and swing, the note being played highlighted.
 8. **Practice features.** Key cycling, tempo ramp, remembered settings, keeping the screen awake.
 9. **MIDI input.** Show the notes you play on the keyboard strip, coloured by how they relate to the current chord (chord tone, tension or outside). Optional stats per chorus.
 

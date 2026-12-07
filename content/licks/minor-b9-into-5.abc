@@ -1,0 +1,12 @@
+title: ♭9 into the 6th
+context: Minor ii–V–i
+key: Cm
+tempo: 140
+feel: swing
+tags: harmonic minor, ♭9
+description: Locrian on the ii, the V7♭9 drawn from C harmonic minor, then the major 6th of melodic minor on the i.
+---
+M:4/4
+L:1/8
+K:Cm
+"Dm7b5" DFAc edcA | "G7b9" =Bdfa gfed | "Cm6" e2 c2 =A4 |]

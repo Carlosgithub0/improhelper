@@ -61,6 +61,8 @@ export function marksFor(cc: ChartChord | null, key: Key, other?: { root: Note; 
 /** A two-octave keyboard showing the current chord's scale, labelled by degree. */
 export class KeyStrip {
   private keys: { pc: number; el: SVGGElement; label: SVGTextElement }[] = [];
+  /** MIDI note of the strip's lowest C, for flash(). */
+  baseMidi = 60;
 
   constructor(private readonly el: HTMLElement) {
     const whites = 7 * OCTAVES;
@@ -90,7 +92,11 @@ export class KeyStrip {
   }
 
   update(cc: ChartChord | null, key: Key, other?: { root: Note; scale: Scale }): void {
-    const marks = marksFor(cc, key, other);
+    this.show(marksFor(cc, key, other));
+  }
+
+  /** Colour and label keys by pitch class. */
+  show(marks: Map<number, KeyMark>): void {
     for (const k of this.keys) {
       const m = marks.get(k.pc);
       k.el.classList.remove('chord', 'tension', 'avoid', 'root');
@@ -98,6 +104,17 @@ export class KeyStrip {
       if (m?.root) k.el.classList.add('root');
       k.label.textContent = m ? m.label.replace(/b(?=\d)/g, '♭').replace(/#(?=\d)/g, '♯') : '';
     }
+  }
+
+  /** Briefly light up a key (when a note is played back). */
+  flash(midi: number, ms = 220): void {
+    const pc = midi % 12;
+    // The strip's first octave starts at baseMidi; notes outside it use the nearest octave.
+    const octave = Math.max(0, Math.min(OCTAVES - 1, Math.floor((midi - this.baseMidi) / 12)));
+    const k = this.keys.filter((x) => x.pc === pc)[octave];
+    if (!k) return;
+    k.el.classList.add('hit');
+    setTimeout(() => k.el.classList.remove('hit'), ms);
   }
 
   setVisible(v: boolean): void {

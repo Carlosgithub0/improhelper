@@ -1,0 +1,12 @@
+title: Bebop dominant descent
+context: Major ii–V–I
+key: G
+tempo: 180
+feel: swing
+tags: bebop scale, chord tones on the beat
+description: The bebop dominant scale from the root: the added major 7th keeps every chord tone of D7 on a beat.
+---
+M:4/4
+L:1/8
+K:G
+"Am7" ABce gedc | "D7" d^c=cB AGFE | "Gmaj7" DB,DG B4 |]

@@ -6,6 +6,8 @@ const base = process.env.BASE ?? '/';
 
 export default defineConfig({
   base,
+  // abcjs (notation, loaded only by the Licks page) is one ~500 kB chunk.
+  build: { chunkSizeWarningLimit: 600 },
   define: {
     __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
   },
