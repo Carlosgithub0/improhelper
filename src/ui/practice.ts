@@ -4,7 +4,9 @@ import { STYLE_INFO, styleName, type StyleId } from '../content/styles';
 import { scaleIn } from '../engine/keyAnalysis';
 import { IdeasEngine, ideaName, type Ideas, type ScaleIdea } from '../engine/ideas';
 import { KEY_STEPS, NO_KEY_PLAN, parseKeyList, type KeyStep } from '../engine/keyPlan';
-import { Player, type Position, type TempoRamp } from '../engine/player';
+import { Player, type LoopRange, type Position, type TempoRamp, type TradeBacking } from '../engine/player';
+import type { Chord } from '../theory/chords';
+import { intervalName, intervalPc } from '../theory/intervals';
 import { REHARM_LEVELS, sameChords, type ReharmLevel } from '../engine/reharm';
 import type { Part } from '../engine/types';
 import { KEY_TONICS, keyName, parseKey, type Key } from '../theory/keys';
@@ -55,6 +57,7 @@ export function mountPractice(root: HTMLElement): void {
           <div class="line1">
             <div class="now-chord"><b id="chord">–</b><span id="scale"></span></div>
             <div class="next">next <b id="next">–</b></div>
+            <div class="turn" id="turn"></div>
             <div class="beats" id="beats"></div>
           </div>
           <div class="line2">
@@ -74,8 +77,8 @@ export function mountPractice(root: HTMLElement): void {
       </section>
       <section class="setup" id="setup">
         <div class="pins" id="pins"></div>
-        <label class="wide">Progression <button id="chartBtn" class="pick"></button></label>
-        <label class="wide">Style <button id="styleBtn" class="pick"></button></label>
+        <label class="wide half">Progression <button id="chartBtn" class="pick"></button></label>
+        <label class="wide half">Style <button id="styleBtn" class="pick"></button></label>
         <label>Key <select id="key"></select></label>
         <label>Change key
           <span class="pair">
@@ -103,7 +106,20 @@ export function mountPractice(root: HTMLElement): void {
         </label>
         <label>Reharmonize <select id="reharm">${REHARM_LEVELS.map((l) => `<option value="${l.id}">${l.label}</option>`).join('')}</select></label>
         <label id="cueRow">Show new chords <select id="cue">${CUES.map((c) => `<option value="${c.v}">${c.label}</option>`).join('')}</select></label>
+        <label class="half">Loop
+          <span class="pair">
+            <select id="loop"></select>
+            <span id="loopBars" class="bar-range" hidden><input id="loopFrom" type="number" min="1" aria-label="From bar">–<input id="loopTo" type="number" min="1" aria-label="To bar"></span>
+          </span>
+        </label>
+        <label class="half">Trade · your turn
+          <span class="pair">
+            <select id="trade"><option value="0">Off</option><option value="2">2s</option><option value="4">4s</option><option value="8">8s</option></select>
+            <select id="tradeBacking"><option value="drums">Drums</option><option value="hat">Hi-hat 2 &amp; 4</option><option value="silence">Silence</option></select>
+          </span>
+        </label>
         <label class="check"><input id="ear" type="checkbox"> Ear training: hide chords until heard</label>
+        <label class="check" title="At each chord change, the note you play nearest the change should be the new chord's 3rd or 7th"><input id="targets" type="checkbox"> Target notes: 3rd or 7th on each change (MIDI)</label>
       </section>
       <footer class="transport">
         <button id="play" class="play">Play</button>
@@ -133,6 +149,12 @@ export function mountPractice(root: HTMLElement): void {
   const earBox = $<HTMLInputElement>('ear');
   const rampSel = $<HTMLSelectElement>('ramp');
   const rampMax = $<HTMLInputElement>('rampMax');
+  const loopSel = $<HTMLSelectElement>('loop');
+  const loopFrom = $<HTMLInputElement>('loopFrom');
+  const loopTo = $<HTMLInputElement>('loopTo');
+  const tradeSel = $<HTMLSelectElement>('trade');
+  const tradeBacking = $<HTMLSelectElement>('tradeBacking');
+  const targetsBox = $<HTMLInputElement>('targets');
   const playBtn = $<HTMLButtonElement>('play');
   const volumeInputs = [...root.querySelectorAll<HTMLInputElement>('input[data-part]')];
   const sheet = new LeadSheet($('sheet'));
@@ -170,6 +192,10 @@ export function mountPractice(root: HTMLElement): void {
       ear: earBox.checked,
       ramp: rampSel.value,
       rampMax: Number(rampMax.value) || undefined,
+      loop: loopSel.value === 'b' ? `b:${loopFrom.value}-${loopTo.value}` : loopSel.value,
+      trade: Number(tradeSel.value),
+      tradeBacking: tradeBacking.value,
+      targets: targetsBox.checked,
     };
   }
 
@@ -194,6 +220,10 @@ export function mountPractice(root: HTMLElement): void {
     if (s.ear !== undefined) earBox.checked = s.ear;
     rampSel.value = s.ramp && RAMPS.some((r) => r.id === s.ramp) ? s.ramp : rampSel.value || 'off';
     rampMax.value = String(s.rampMax ?? Math.min(320, Number(tempo.value) + 40));
+    fillLoop(s.loop);
+    if (s.trade !== undefined) tradeSel.value = String(s.trade);
+    if (s.tradeBacking) tradeBacking.value = s.tradeBacking;
+    if (s.targets !== undefined) targetsBox.checked = s.targets;
     for (const input of volumeInputs) {
       const part = input.dataset.part as Part;
       const v = s.volumes?.[part] ?? player.getVolume(part);
@@ -204,8 +234,101 @@ export function mountPractice(root: HTMLElement): void {
     applyKeyPlan();
     applyReharm();
     applyRamp();
+    applyLoop();
+    applyTrade();
     showIdle();
     changed();
+  }
+
+  /** Sections of the chart: from each labelled bar to the next. */
+  function sections(c: Chart): { label: string; from: number; to: number }[] {
+    const starts: { label: string; from: number }[] = [];
+    c.bars.forEach((b, i) => b.section && starts.push({ label: b.section, from: i }));
+    return starts.map((x, k) => ({ ...x, to: (starts[k + 1]?.from ?? c.bars.length) - 1 }));
+  }
+
+  function fillLoop(value = '') {
+    const secs = sections(chart);
+    const n = chart.bars.length;
+    loopSel.innerHTML = [
+      '<option value="">Whole form</option>',
+      ...(secs.length > 1 ? secs.map((x) => `<option value="s:${x.from}">${x.label} · bars ${x.from + 1}–${x.to + 1}</option>`) : []),
+      '<option value="b">Bars… (tap the sheet)</option>',
+    ].join('');
+    loopFrom.max = loopTo.max = String(n);
+    const m = /^b:(\d+)-(\d+)$/.exec(value);
+    if (m) {
+      loopSel.value = 'b';
+      loopFrom.value = String(Math.min(n, Number(m[1])));
+      loopTo.value = String(Math.min(n, Number(m[2])));
+    } else {
+      loopSel.value = [...loopSel.options].some((o) => o.value === value) ? value : '';
+      loopFrom.value = '1';
+      loopTo.value = String(n);
+    }
+  }
+
+  function loopRange(): LoopRange | null {
+    const v = loopSel.value;
+    const n = chart.bars.length;
+    if (v.startsWith('s:')) {
+      const sec = sections(chart).find((x) => x.from === Number(v.slice(2)));
+      return sec ? { from: sec.from, to: sec.to } : null;
+    }
+    if (v !== 'b') return null;
+    const clamp = (x: number) => Math.max(1, Math.min(n, Math.round(x) || 1));
+    let a = clamp(Number(loopFrom.value));
+    let b = clamp(Number(loopTo.value) || n);
+    if (a > b) [a, b] = [b, a];
+    return a === 1 && b === n ? null : { from: a - 1, to: b - 1 };
+  }
+
+  function applyLoop() {
+    $('loopBars').hidden = loopSel.value !== 'b';
+    if (loopSel.value !== 'b') loopPick = null;
+    const r = loopRange();
+    player.loop = r;
+    sheet.setRange(r);
+  }
+
+  /** Bars → loop by tapping the sheet: first the first bar, then the last. */
+  let loopPick: number | null = null;
+  $('sheet').addEventListener('click', (e) => {
+    if (loopSel.value !== 'b' || overlayOpen) return;
+    const bar = (e.target as HTMLElement).closest<HTMLElement>('.bar');
+    if (!bar) return;
+    const i = Number(bar.dataset.i);
+    if (loopPick === null) {
+      loopPick = i;
+      loopFrom.value = loopTo.value = String(i + 1);
+      $('status').textContent = 'Loop: now tap the last bar';
+    } else {
+      loopFrom.value = String(Math.min(loopPick, i) + 1);
+      loopTo.value = String(Math.max(loopPick, i) + 1);
+      loopPick = null;
+      $('status').textContent = '';
+    }
+    applyLoop();
+    changed();
+  });
+
+  function applyTrade() {
+    const n = Number(tradeSel.value);
+    tradeBacking.classList.toggle('off', n === 0);
+    tradeBacking.disabled = n === 0;
+    player.trade = n ? { bars: n, backing: tradeBacking.value as TradeBacking } : null;
+    if (!n) showTurn(null);
+  }
+
+  function showTurn(p: Position | null) {
+    const el = $('turn');
+    if (!p?.turn) {
+      el.textContent = '';
+      el.className = 'turn';
+      return;
+    }
+    el.textContent = p.turn === 'you' ? 'YOU' : 'BAND';
+    el.className = `turn ${p.turn}${p.turnEnds ? ' soon' : ''}`;
   }
 
   function setStyle(id: StyleId) {
@@ -267,7 +390,7 @@ export function mountPractice(root: HTMLElement): void {
         .map((p, i) =>
           p
             ? `<div class="pin"><button class="pin-load" data-i="${i}"><b>${getProgression(p.chart)?.title ?? p.chart}</b>
-                 <small>${styleName(p.style)} · ${p.key} · ${p.tempo}${p.every !== '0' ? ' · keys ↻' : ''}${p.ramp && p.ramp !== 'off' ? ' · ↗' : ''}${p.reharm ? ' · reharm' : ''}${p.ear ? ' · ear' : ''}</small></button>
+                 <small>${styleName(p.style)} · ${p.key} · ${p.tempo}${p.every !== '0' ? ' · keys ↻' : ''}${p.ramp && p.ramp !== 'off' ? ' · ↗' : ''}${p.reharm ? ' · reharm' : ''}${p.ear ? ' · ear' : ''}${p.loop ? ' · loop' : ''}${p.trade ? ` · trade ${p.trade}s` : ''}${p.targets ? ' · 🎯' : ''}</small></button>
                  <button class="pin-del" data-i="${i}" aria-label="Unpin">✕</button></div>`
             : '',
         )
@@ -388,7 +511,7 @@ export function mountPractice(root: HTMLElement): void {
     }
     const k = earHidden() ? 'new key' : keyName(p.nextKey, true);
     el.textContent = p.keyChangeIn === 1 ? `→ ${k} next chorus` : `→ ${k} in ${p.keyChangeIn} choruses`;
-    const soon = p.keyChangeIn === 1 && !p.countIn && p.bar >= p.chart.bars.length - 2;
+    const soon = p.keyChangeIn === 1 && !p.countIn && p.bar >= p.end - 1;
     el.className = `keychange${p.keyChangeIn === 1 ? ' next' : ''}${soon ? ' soon' : ''}`;
   }
 
@@ -401,11 +524,12 @@ export function mountPractice(root: HTMLElement): void {
   function reharmView(p: Position): Map<number, Bar> {
     const out = new Map<number, Bar>();
     if (player.reharmLevel === 0) return out;
-    const n = p.chart.bars.length;
-    const cur = p.countIn ? -1 : p.bar;
-    for (let i = 0; i < n; i++) {
+    // Bars ahead count through the end of the pass and back to its start (the form, or the loop).
+    const cur = p.countIn ? p.start - 1 : p.bar;
+    for (let i = p.start; i <= p.end; i++) {
       const ahead = i - cur;
-      const bar = ahead >= 0 ? (ahead <= p.cue ? p.bars[i] : undefined) : ahead + n <= p.cue ? p.nextBars?.[i] : undefined;
+      const wrapped = p.end - cur + (i - p.start) + 1;
+      const bar = ahead >= 0 ? (ahead <= p.cue ? p.bars[i] : undefined) : wrapped <= p.cue ? p.nextBars?.[i] : undefined;
       if (bar && !sameChords(bar, p.chart.bars[i]!)) out.set(i, bar);
     }
     return out;
@@ -433,8 +557,10 @@ export function mountPractice(root: HTMLElement): void {
     $('pos').textContent = p.countIn ? 'count-in' : `${earHidden() ? '' : `${keyName(p.chart.key, true)} · `}chorus ${p.chorus + 1} · bar ${p.bar + 1}`;
     $('beats').innerHTML = Array.from({ length: p.chart.time.beats }, (_, i) => `<i class="${i === p.beat ? 'on' : ''}"></i>`).join('');
     showKeyChange(p);
+    showTurn(p);
     syncKeySelect(p.chart.key);
     midiPosition(p);
+    targetPosition(p);
   };
   player.onStatus = (s, detail) => {
     playBtn.textContent = s === 'stopped' ? 'Play' : s === 'loading' ? 'Loading…' : 'Stop';
@@ -444,6 +570,8 @@ export function mountPractice(root: HTMLElement): void {
       // A ramp may have sped things up: come back to the tempo you set.
       setTempo(baseTempo);
       midiPosition(null);
+      targetPosition(null);
+      showTurn(null);
       lastShown = '';
       revealed = true;
       overlayOpen = false;
@@ -466,11 +594,11 @@ export function mountPractice(root: HTMLElement): void {
       ],
       surprise ? '' : chart.id,
       (id) => {
-        if (id !== SURPRISE) return applySetup({ ...currentSetup(), chart: id, key: undefined, style: undefined, tempo: undefined });
+        if (id !== SURPRISE) return applySetup({ ...currentSetup(), chart: id, key: undefined, style: undefined, tempo: undefined, loop: '' });
         const pick = PROGRESSIONS[Math.floor(Math.random() * PROGRESSIONS.length)]!;
         const tonics = KEY_TONICS[pick.key.mode];
         earBox.checked = true;
-        applySetup({ ...currentSetup(), chart: pick.id, key: tonics[Math.floor(Math.random() * tonics.length)], style: undefined, tempo: undefined, ear: true }, { surprise: true });
+        applySetup({ ...currentSetup(), chart: pick.id, key: tonics[Math.floor(Math.random() * tonics.length)], style: undefined, tempo: undefined, ear: true, loop: '' }, { surprise: true });
       },
     );
 
@@ -522,6 +650,18 @@ export function mountPractice(root: HTMLElement): void {
     changed();
   };
   player.onTempo = (bpm) => showTempo(bpm);
+  loopSel.onchange = loopFrom.onchange = loopTo.onchange = () => {
+    applyLoop();
+    changed();
+  };
+  tradeSel.onchange = tradeBacking.onchange = () => {
+    applyTrade();
+    changed();
+  };
+  targetsBox.onchange = () => {
+    if (targetsBox.checked && !prefs.midi) void setMidi(true);
+    changed();
+  };
   reharmSel.onchange = cueSel.onchange = () => {
     applyReharm();
     changed();
@@ -549,7 +689,7 @@ export function mountPractice(root: HTMLElement): void {
   $('libBtn').onclick = () =>
     openReference({
       player,
-      practice: (id, key) => applySetup({ ...currentSetup(), chart: id, key, style: getProgression(id)?.styles[0] ?? style, tempo: getProgression(id)?.tempo ?? Number(tempo.value) }),
+      practice: (id, key) => applySetup({ ...currentSetup(), chart: id, key, loop: '', style: getProgression(id)?.styles[0] ?? style, tempo: getProgression(id)?.tempo ?? Number(tempo.value) }),
     });
 
   // ---------- MIDI input ----------
@@ -569,13 +709,19 @@ export function mountPractice(root: HTMLElement): void {
   }
   function showStats(chorus: number) {
     const total = counts.chord + counts.tension + counts.avoid + counts.outside;
-    if (!total || earHidden()) return;
+    const parts: string[] = [];
     const pct = (n: number) => Math.round((n / total) * 100);
-    $('midiStats').innerHTML = `chorus ${chorus + 1}: <b class="c">${pct(counts.chord)}% chord</b> · <b class="t">${pct(counts.tension)}% tension</b> · <b class="o">${pct(counts.outside + counts.avoid)}% out</b> <small>(${total})</small>`;
+    if (total && !earHidden())
+      parts.push(`<b class="c">${pct(counts.chord)}% chord</b> · <b class="t">${pct(counts.tension)}% tension</b> · <b class="o">${pct(counts.outside + counts.avoid)}% out</b> <small>(${total})</small>`);
+    if (targets.total) parts.push(`<b class="${targets.hit / targets.total >= 0.7 ? 'c' : 'o'}">🎯 ${targets.hit}/${targets.total}</b>`);
+    if (parts.length) $('midiStats').innerHTML = `chorus ${chorus + 1}: ${parts.join(' · ')}`;
   }
   midi.onChange = showPlayed;
   midi.onNoteOn = (m) => {
-    if (!playing || playing.countIn) return;
+    if (!playing) return;
+    noteLog.push({ m, t: performance.now() });
+    if (noteLog.length > 64) noteLog.splice(0, noteLog.length - 64);
+    if (playing.countIn) return;
     const cls = classify(m);
     if (cls !== 'neutral') counts[cls]++;
   };
@@ -590,6 +736,7 @@ export function mountPractice(root: HTMLElement): void {
       playing = null;
       countsChorus = -1;
       counts = { chord: 0, tension: 0, avoid: 0, outside: 0 };
+      targets = { hit: 0, total: 0 };
       return;
     }
     playing = { chorus: p.chorus, countIn: p.countIn };
@@ -598,8 +745,57 @@ export function mountPractice(root: HTMLElement): void {
       if (countsChorus >= 0) showStats(countsChorus);
       countsChorus = p.chorus;
       counts = { chord: 0, tension: 0, avoid: 0, outside: 0 };
+      targets = { hit: 0, total: 0 };
     }
   }
+  // ---------- Target notes ----------
+  // At each chord change, the note you play nearest the change (from half a beat early,
+  // for anticipations, to a beat late) should be the new chord's 3rd or 7th.
+
+  let targets = { hit: 0, total: 0 };
+  const noteLog: { m: number; t: number }[] = [];
+  let prevSymbol = '';
+  let targetRun = 0;
+
+  /** 3rd and 7th (or 6th) of a chord; a sus chord's 4th stands in for the 3rd; a triad's 5th for the 7th. */
+  function guideTones(c: Chord): Set<number> {
+    const root = pitchClass(c.root);
+    const names = new Set(['3', 'b3', '7', 'b7', 'bb7', '6']);
+    if (c.kind === 'sus') names.add('4');
+    const has7 = c.intervals.some((iv) => ['7', 'b7', 'bb7', '6'].includes(intervalName(iv)));
+    if (!has7) ['5', 'b5', '#5'].forEach((n) => names.add(n));
+    return new Set(c.intervals.filter((iv) => names.has(intervalName(iv))).map((iv) => (root + intervalPc(iv)) % 12));
+  }
+
+  function targetPosition(p: Position | null) {
+    if (!p || p.countIn) {
+      prevSymbol = '';
+      if (!p) targetRun++;
+      return;
+    }
+    const cc = p.chord;
+    if (!cc?.chord || cc.symbol === prevSymbol) return;
+    prevSymbol = cc.symbol;
+    if (!targetsBox.checked || !prefs.midi || p.turn === 'band') return;
+    const t0 = performance.now();
+    const beat = 60000 / player.tempo;
+    const guide = guideTones(cc.chord);
+    const run = targetRun;
+    setTimeout(() => {
+      if (run !== targetRun) return;
+      const near = noteLog.filter((n) => n.t >= t0 - beat / 2 && n.t <= t0 + beat);
+      if (!near.length) return; // resting through a change is fine
+      const n = near.reduce((a, b) => (Math.abs(b.t - t0) < Math.abs(a.t - t0) ? b : a));
+      const hit = guide.has(n.m % 12);
+      targets.total++;
+      if (hit) targets.hit++;
+      const el = root.querySelector<HTMLElement>('.now-chord')!;
+      el.classList.remove('hit', 'miss');
+      void el.offsetWidth;
+      el.classList.add(hit ? 'hit' : 'miss');
+    }, beat + 40);
+  }
+
   async function setMidi(on: boolean) {
     prefs.midi = on;
     savePrefs(prefs);

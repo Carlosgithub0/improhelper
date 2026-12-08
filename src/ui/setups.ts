@@ -24,6 +24,13 @@ export interface Setup {
   readonly rampMax?: number;
   /** Ear training: chords hidden until heard. */
   readonly ear?: boolean;
+  /** Loop: "" for the whole form, "s:<bar>" for the section starting at a bar, "b:<from>-<to>" for bars (1-based). */
+  readonly loop?: string;
+  /** Trade every N bars (0 = off) and what plays during your turn. */
+  readonly trade?: number;
+  readonly tradeBacking?: string;
+  /** Score the note you land on at each chord change (MIDI). */
+  readonly targets?: boolean;
 }
 
 /** View preferences, kept across launches but not part of a pin. */

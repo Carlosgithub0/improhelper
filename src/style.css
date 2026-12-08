@@ -243,6 +243,14 @@ input.invalid { border-color: #c0504d; }
   min-width: 0;
 }
 .setup label.wide, .setup .pins, .setup label.check { grid-column: 1 / -1; }
+.setup label.half { grid-column: 1 / -1; }
+/* Portrait tablet: the setup runs in three columns (pairs and checkboxes take half), so the sheet keeps its height. */
+@media (orientation: portrait) and (min-width: 600px) {
+  .setup { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .setup label { grid-column: span 2; }
+  .setup label.half, .setup label.check { grid-column: span 3; }
+  .setup .pins { grid-column: 1 / -1; }
+}
 .setup label.check { flex-direction: row; align-items: center; gap: 8px; font-size: 0.95rem; color: var(--fg); }
 .setup label.check input { width: 22px; height: 22px; accent-color: var(--accent); }
 .setup label.off { opacity: 0.35; pointer-events: none; }
@@ -614,3 +622,23 @@ input[type='range'] { accent-color: var(--accent); height: 26px; }
 .midi-stats .t { color: #4aa8ff; }
 .midi-stats .o { color: #ff5a5a; }
 .ghost.midi-on { border-color: #3ddc84; color: #3ddc84; }
+
+/* Trading: whose turn it is (fixed width so nothing moves). */
+.turn { flex: none; width: 4.2rem; text-align: center; align-self: center; font-weight: 700; font-size: 0.9rem; border-radius: 6px; padding: 2px 0; letter-spacing: 0.05em; }
+.turn:empty { visibility: hidden; }
+.turn.band { color: var(--muted); border: 1px solid var(--line); }
+.turn.you { background: var(--accent); color: #14161a; }
+.turn.soon { animation: pulse 0.5s ease-in-out infinite alternate; }
+
+/* Loop: bars outside it are dimmed. */
+.bar.outloop { opacity: 0.3; }
+.bar.loop-start { box-shadow: inset 3px 0 0 var(--accent); }
+.setup .pair .bar-range { display: flex; align-items: center; gap: 4px; flex: none; }
+.setup .pair .bar-range input[type='number'] { width: 58px; }
+.setup .pair select.off { opacity: 0.35; }
+
+/* Target notes: the chord name flashes green (3rd/7th) or red. */
+.now-chord.hit b { animation: hit 0.6s ease-out; }
+.now-chord.miss b { animation: miss 0.6s ease-out; }
+@keyframes hit { from { color: #4ade80; } to { color: var(--fg); } }
+@keyframes miss { from { color: #f87171; } to { color: var(--fg); } }

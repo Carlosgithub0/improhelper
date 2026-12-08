@@ -28,7 +28,29 @@ export interface Position {
   /** Key coming up next, and in how many choruses (1 = after this one); null if none. */
   readonly nextKey: Key | null;
   readonly keyChangeIn: number | null;
+  /** First and last bar of each pass: the whole form, or the looped bars. */
+  readonly start: number;
+  readonly end: number;
+  /** Trading: whose turn this bar is, and whether the turn changes after it; null when not trading. */
+  readonly turn: Turn | null;
+  readonly turnEnds: boolean;
 }
+
+export type Turn = 'band' | 'you';
+/** What the band keeps playing during your turn. */
+export type TradeBacking = 'drums' | 'hat' | 'silence';
+export interface Trade {
+  readonly bars: number;
+  readonly backing: TradeBacking;
+}
+export interface LoopRange {
+  /** First and last bar, inclusive, 0-based. */
+  readonly from: number;
+  readonly to: number;
+}
+
+/** Whose turn bar n of the trading is (counted from 0 after the count-in): the band goes first. */
+export const turnOf = (trade: Trade, n: number): Turn => (Math.floor(n / trade.bars) % 2 === 0 ? 'band' : 'you');
 
 /** A note for the reference pages' playback (scales, licks), timed in seconds from the start. */
 export interface PreviewNote {
@@ -101,6 +123,11 @@ export class Player {
   /** Called when the ramp changes the tempo. */
   onTempo?: (bpm: number) => void;
   countInBars = 1;
+  /** Play only these bars, over and over; null for the whole form. */
+  loop: LoopRange | null = null;
+  /** Trade bars with the band; null to play along all the time. */
+  trade: Trade | null = null;
+  private tradeBar = 0;
   private readonly volumes: Record<Part, number> = { drums: 0.7, bass: 0.85, harmony: 0.6 };
 
   private timer?: ReturnType<typeof setInterval>;
@@ -154,6 +181,13 @@ export class Player {
     this.reharmLevel = level;
     this.cueBars = cue;
     if (changed && this.original && this.status === 'playing') this.versionNext = reharmonize(this.original, level);
+  }
+
+  /** First and last bar of each pass, within the chart. */
+  private range(len: number): LoopRange {
+    if (!this.loop) return { from: 0, to: len - 1 };
+    const from = Math.max(0, Math.min(len - 1, this.loop.from));
+    return { from, to: Math.max(from, Math.min(len - 1, this.loop.to)) };
   }
 
   /** The next chorus as it will be played, in a given key. */
@@ -249,8 +283,9 @@ export class Player {
     if (this.status !== 'loading') return; // stopped while loading
     this.master!.gain.cancelScheduledValues(ctx.currentTime);
     this.master!.gain.setValueAtTime(1, ctx.currentTime);
-    this.bar = 0;
+    this.bar = this.range(this.current.bars.length).from;
     this.chorus = 0;
+    this.tradeBar = 0;
     this.state = {};
     this.versionNow = reharmonize(this.original!, this.reharmLevel);
     this.versionNext = reharmonize(this.original!, this.reharmLevel);
@@ -359,6 +394,9 @@ export class Player {
     const spb = 60 / this.tempo;
     const barStart = this.nextBarTime;
     const countIn = this.countInLeft > 0;
+    const { from: start, to: end } = this.range(chart.bars.length);
+    const turn = countIn || !this.trade ? null : turnOf(this.trade, this.tradeBar);
+    const turnEnds = !!turn && turnOf(this.trade!, this.tradeBar + 1) !== turn;
     let events: NoteEvent[];
     if (countIn) {
       const starts = new Set<number>();
@@ -373,6 +411,15 @@ export class Player {
     } else {
       const bctx = barContext(chart, this.bar, this.chorus, this.tempo, Math.random);
       events = this.style.bar(bctx, this.state);
+      if (turn === 'you') {
+        const backing = this.trade!.backing;
+        events =
+          backing === 'drums'
+            ? events.filter((e) => e.part === 'drums')
+            : backing === 'hat'
+              ? hatOnly(chart.time.beats)
+              : [];
+      }
     }
 
     const harmony = this.voices.get(this.style.sounds.harmony);
@@ -401,11 +448,11 @@ export class Player {
     const chorus = this.chorus;
     const { nextKey, keyChangeIn } = this.upcoming(chorus);
     // On the last bar before a key change, "next" is the first chord in the new key.
-    const lastBar = !countIn && barIndex === chart.bars.length - 1;
+    const lastBar = !countIn && barIndex === end;
     const changingKey = keyChangeIn === 1 && nextKey && this.original ? nextKey : null;
     const nextChart = this.original && this.key ? this.nextPlaying(changingKey ?? this.key) : chart;
-    const formTop = nextChart.bars[0]!.chords[0]!;
-    const formTopBase = (changingKey && this.original ? transposeChart(this.original, changingKey) : base).bars[0]!.chords[0]!;
+    const formTop = nextChart.bars[start]!.chords[0]!;
+    const formTopBase = (changingKey && this.original ? transposeChart(this.original, changingKey) : base).bars[start]!.chords[0]!;
     // With cue 0, a reharmonized chord in a later bar stays a surprise: "next" shows the chord as written.
     const surprise = this.reharmLevel > 0 && this.cueBars === 0;
     const nextBars = changingKey ? null : nextChart.bars;
@@ -414,7 +461,7 @@ export class Player {
       const seg = segs[segIdx]!;
       const nextSeg = segs[segIdx + 1];
       const nextChord = countIn
-        ? (surprise ? base : chart).bars[0]!.chords[0]!
+        ? (surprise ? base : chart).bars[start]!.chords[0]!
         : (nextSeg?.chord ??
           (lastBar ? (surprise ? formTopBase : formTop) : (surprise ? base : chart).bars[barIndex + 1]!.chords[0]!));
       const pos: Position = {
@@ -430,6 +477,10 @@ export class Player {
         cue: this.cueBars,
         nextKey,
         keyChangeIn,
+        start,
+        end,
+        turn,
+        turnEnds,
       };
       const t = barStart + b * spb;
       this.enqueue(t, () => {
@@ -443,9 +494,12 @@ export class Player {
       this.countInLeft--;
       return;
     }
+    this.tradeBar++;
     this.bar++;
-    if (this.bar >= chart.bars.length) {
-      this.bar = 0;
+    // A loop changed while playing takes over at once if the next bar falls outside it.
+    const pass = this.range(chart.bars.length);
+    if (this.bar > end || this.bar > pass.to || this.bar < pass.from) {
+      this.bar = pass.from;
       const finished = this.chorus++;
       const bpm = rampedTempo(this.tempo, this.ramp, finished);
       if (bpm !== this.tempo) {
@@ -470,4 +524,11 @@ export class Player {
       }
     }
   }
+}
+
+/** Hi-hat on the backbeats (2 and 4, or every other beat): enough to keep time, nothing else. */
+function hatOnly(beats: number): NoteEvent[] {
+  return Array.from({ length: beats }, (_, b) => b)
+    .filter((b) => b % 2 === 1)
+    .map((b) => ({ part: 'drums' as const, drum: 'hatFoot' as const, at: b, dur: 0.2, vel: 0.7 }));
 }

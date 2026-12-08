@@ -115,6 +115,9 @@ The visuals stay in time with the audio through the Tone.js Transport plus `Tone
   - **section:** the local ii–V–I, ii–V, V–I, tritone-sub cadence or vamp around the current chord, with one scale for the whole cadence; the bars are outlined on the sheet;
   - **whole form:** scales ranked by how much of the harmony they cover.
   Tapping an idea shows it on the keyboard, against the current chord.
+- **Loop** (setup): the whole form, one section (A, B…), or a range of bars, picked by number or by tapping the first and last bar on the sheet. Bars outside are dimmed; key changes, ramps and reharmonization work per pass of the loop.
+- **Trading** (setup): 2s, 4s or 8s with the band, band first. During your turn the band drops to drums only, a hi-hat on 2 and 4, or silence; the strip shows BAND / YOU and flashes on the last bar before the switch.
+- **Target notes** (setup, MIDI): at each chord change, the note played nearest the change (half a beat early to a beat late) should be the new chord's 3rd or 7th (sus: 4th; triads: 5th). The chord name flashes green or red; the chorus stats add 🎯 hits/attempts. Rests through a change don't count; with trading on, only your turns are scored.
 - **Local key analysis:** each chord's scale is chosen in the key it is heard in, not just the chart's key. Chords in a cadence take the cadence's key (A7 → Dm7 in C: phrygian dominant; Ebmaj7 after Bb7 in rhythm changes: ionian); tritone subs get lydian dominant; a minor-seventh ii stays dorian in a minor cadence; other chords take a neighbouring cadence's key if they fit it, else the chart's.
 
 ## Open items

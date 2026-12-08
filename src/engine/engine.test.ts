@@ -7,7 +7,7 @@ import { mod, pitchClass } from '../theory/notes';
 import { BASS_HI, BASS_LO, walk } from './bass';
 import { barContext, voice, voicingIntervals } from './harmony';
 import { getStyle } from './styles';
-import { rampedTempo } from './player';
+import { rampedTempo, turnOf } from './player';
 import { seededRng, type StyleState } from './types';
 
 const pcs = (sym: string) => {
@@ -118,5 +118,13 @@ describe('tempo ramp', () => {
     expect(rampedTempo(120, ramp, 1)).toBe(125); // after chorus 2
     expect(rampedTempo(130, ramp, 3)).toBe(132); // capped
     expect(rampedTempo(132, ramp, 5)).toBe(132);
+  });
+});
+
+describe('trading', () => {
+  it('alternates band and you every N bars, band first', () => {
+    const t = { bars: 4, backing: 'drums' as const };
+    const turns = Array.from({ length: 12 }, (_, i) => turnOf(t, i)[0]).join('');
+    expect(turns).toBe('bbbbyyyybbbb');
   });
 });

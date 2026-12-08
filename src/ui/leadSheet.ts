@@ -85,7 +85,17 @@ export class LeadSheet {
     this.el.innerHTML = chart.bars.map((_, i) => `<div class="bar" data-i="${i}"></div>`).join('');
     this.bars = [...this.el.querySelectorAll<HTMLElement>('.bar')];
     this.bars.forEach((_, i) => this.paintBar(i));
+    this.setRange(this.range);
     this.fit();
+  }
+
+  private range: { from: number; to: number } | null = null;
+
+  /** Dim the bars outside a loop; null for the whole form. */
+  setRange(range: { from: number; to: number } | null): void {
+    this.range = range;
+    this.bars.forEach((b, i) => b.classList.toggle('outloop', !!range && (i < range.from || i > range.to)));
+    this.bars.forEach((b, i) => b.classList.toggle('loop-start', !!range && i === range.from));
   }
 
   private paintBar(i: number): void {
