@@ -115,6 +115,7 @@ The visuals stay in time with the audio through the Tone.js Transport plus `Tone
   - **section:** the local ii–V–I, ii–V, V–I, tritone-sub cadence or vamp around the current chord, with one scale for the whole cadence; the bars are outlined on the sheet;
   - **whole form:** scales ranked by how much of the harmony they cover.
   Tapping an idea shows it on the keyboard, against the current chord.
+- **Local key analysis:** each chord's scale is chosen in the key it is heard in, not just the chart's key. Chords in a cadence take the cadence's key (A7 → Dm7 in C: phrygian dominant; Ebmaj7 after Bb7 in rhythm changes: ionian); tritone subs get lydian dominant; a minor-seventh ii stays dorian in a minor cadence; other chords take a neighbouring cadence's key if they fit it, else the chart's.
 
 ## Open items
 - Source samples: a GM soundfont for the start, then Brazilian percussion.

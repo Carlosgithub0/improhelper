@@ -1,5 +1,6 @@
 import { walk } from '../bass';
-import { bassPc, scaleFor, voice } from '../harmony';
+import { bassPc, voice } from '../harmony';
+import { scaleIn } from '../keyAnalysis';
 import { pick, type BarContext, type NoteEvent, type Style, type StyleState } from '../types';
 
 /** Swing ratio: triplet feel at medium tempos, straighter as it gets faster. */
@@ -47,7 +48,7 @@ export function swingBar(ctx: BarContext, state: StyleState, opts: { walking: bo
   for (const seg of ctx.segments) {
     const chord = seg.chord.chord;
     if (!chord) continue;
-    const scale = scaleFor(seg.chord, ctx.chart.key);
+    const scale = scaleIn(seg.chord, ctx.chart);
     const isLast = seg.start + seg.beats >= beats;
     const nextChord = isLast ? ctx.nextChord.chord : ctx.segments[ctx.segments.indexOf(seg) + 1]!.chord.chord;
     const nextPc = nextChord ? bassPc(nextChord) : bassPc(chord);

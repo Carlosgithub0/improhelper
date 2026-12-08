@@ -1,5 +1,5 @@
 import type { Bar, Chart, ChartChord } from '../content/chart';
-import { scaleFor } from '../engine/harmony';
+import { scaleIn } from '../engine/keyAnalysis';
 import type { Position } from '../engine/player';
 
 /** Chord symbol with real accidentals: Bb7#11 → B♭7♯11. */
@@ -63,7 +63,7 @@ export class LeadSheet {
     let at = 0;
     const chords = bar.chords
       .map((c, j) => {
-        const sub = this.subText ? this.subText(c, i, j) : (scaleFor(c, chart.key)?.name ?? '');
+        const sub = this.subText ? this.subText(c, i, j) : (scaleIn(c, chart)?.name ?? '');
         const start = at;
         at += c.beats;
         return `<div class="cell${c.reharm ? ' reharm' : ''}" data-j="${j}" data-start="${start}" data-end="${at}" style="flex:${c.beats} 0 auto">

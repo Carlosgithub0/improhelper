@@ -1,9 +1,8 @@
-import type { ChartChord } from '../content/chart';
-import { scaleFor } from '../engine/harmony';
+import type { Chart, ChartChord } from '../content/chart';
+import { scaleIn } from '../engine/keyAnalysis';
 import { chordNotes } from '../theory/chords';
 import { describeOn, type DegreeRole } from '../theory/chordScale';
 import { intervalBetween, intervalName } from '../theory/intervals';
-import type { Key } from '../theory/keys';
 import { pitchClass, type Note } from '../theory/notes';
 import type { Scale } from '../theory/scales';
 
@@ -34,12 +33,12 @@ export interface KeyMark {
  * Role of every pitch class for a chord and a scale: chord tone, tension or avoid note.
  * The scale defaults to the chord's own; pass another (root + scale) to see it against the chord.
  */
-export function marksFor(cc: ChartChord | null, key: Key, other?: { root: Note; scale: Scale }): Map<number, KeyMark> {
+export function marksFor(cc: ChartChord | null, chart: Chart, other?: { root: Note; scale: Scale }): Map<number, KeyMark> {
   const marks = new Map<number, KeyMark>();
   const chord = cc?.chord;
   if (!chord) return marks;
   const rootPc = pitchClass(chord.root);
-  const scale = other?.scale ?? scaleFor(cc!, key);
+  const scale = other?.scale ?? scaleIn(cc!, chart);
   if (scale) {
     for (const d of describeOn(chord, other?.root ?? chord.root, scale)) {
       const pc = pitchClass(d.note);
@@ -94,8 +93,8 @@ export class KeyStrip {
     }));
   }
 
-  update(cc: ChartChord | null, key: Key, other?: { root: Note; scale: Scale }): void {
-    this.show(marksFor(cc, key, other));
+  update(cc: ChartChord | null, chart: Chart, other?: { root: Note; scale: Scale }): void {
+    this.show(marksFor(cc, chart, other));
   }
 
   /** What each pitch class is right now (for classifying played notes). */

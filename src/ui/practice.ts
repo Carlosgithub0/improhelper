@@ -1,7 +1,7 @@
 import type { Bar, Chart, ChartChord } from '../content/chart';
 import { PROGRESSIONS, getProgression, progressionGroups } from '../content/library';
 import { STYLE_INFO, styleName, type StyleId } from '../content/styles';
-import { scaleFor } from '../engine/harmony';
+import { scaleIn } from '../engine/keyAnalysis';
 import { IdeasEngine, ideaName, type Ideas, type ScaleIdea } from '../engine/ideas';
 import { KEY_STEPS, NO_KEY_PLAN, parseKeyList, type KeyStep } from '../engine/keyPlan';
 import { Player, type Position, type TempoRamp } from '../engine/player';
@@ -295,7 +295,7 @@ export function mountPractice(root: HTMLElement): void {
       return;
     }
     $('chord').textContent = cc ? prettySymbol(cc.symbol) : '–';
-    const s = cc?.chord ? scaleFor(cc, player.chart!.key) : null;
+    const s = cc?.chord ? scaleIn(cc, player.chart!) : null;
     $('scale').textContent = s && cc?.chord ? `${noteName(cc.chord.root, true)} ${s.name}` : '';
     $('next').textContent = next ? prettySymbol(next.symbol) : '–';
   }
@@ -321,7 +321,7 @@ export function mountPractice(root: HTMLElement): void {
     ideas = prefs.showIdeas ? ideasEngine.ideas(c, bar, cc) : null;
     // The keyboard shows the chosen idea; the chord's own scale when none is chosen.
     const picked = kb.level === 'chord' && kb.index === 0 ? undefined : pickedIdea();
-    keys.update(cc, c.key, picked);
+    keys.update(cc, c, picked);
     showPlayed();
     sheet.markArea(ideas?.section ? ideas.section.area.bars : null);
     if (!ideas) return;

@@ -5,7 +5,7 @@ import { suggestScales } from '../theory/chordScale';
 import { keyName, keyOnPc, type Key } from '../theory/keys';
 import { mod, noteName, pitchClass, type Note } from '../theory/notes';
 import { getScale, scalePcs, type Scale } from '../theory/scales';
-import { scaleFor } from './harmony';
+import { localKey, scaleIn } from './keyAnalysis';
 
 /**
  * Improvisation "ideas" at three zoom levels:
@@ -230,9 +230,9 @@ export class IdeasEngine {
     this.load(chart);
     const chordIdeas: ScaleIdea[] = [];
     if (cc?.chord) {
-      const first = scaleFor(cc, chart.key);
+      const first = scaleIn(cc, chart);
       if (first) chordIdeas.push({ root: cc.chord.root, scale: first });
-      for (const s of suggestScales(cc.chord, { key: chart.key })) {
+      for (const s of suggestScales(cc.chord, { key: localKey(cc, chart).key })) {
         if (chordIdeas.length >= 3) break;
         if (!chordIdeas.some((x) => x.scale.id === s.scale.id)) chordIdeas.push({ root: s.root, scale: s.scale });
       }
