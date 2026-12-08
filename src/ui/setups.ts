@@ -1,5 +1,6 @@
 import type { StyleId } from '../content/styles';
 import type { KeyStep } from '../engine/keyPlan';
+import type { ReharmLevel } from '../engine/reharm';
 import type { Part } from '../engine/types';
 
 /** Everything needed to get back to a practice situation. */
@@ -15,6 +16,11 @@ export interface Setup {
   readonly step: KeyStep;
   readonly customKeys: string;
   readonly volumes: Record<Part, number>;
+  /** Reharmonization level 0–3 and how many bars ahead changes show (older pins lack these). */
+  readonly reharm?: ReharmLevel;
+  readonly cue?: number;
+  /** Ear training: chords hidden until heard. */
+  readonly ear?: boolean;
 }
 
 /** View preferences, kept across launches but not part of a pin. */

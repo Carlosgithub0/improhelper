@@ -1,0 +1,12 @@
+title: Gospel crush: ♭3 into 3
+context: Blues
+key: C
+tempo: 100
+feel: swing
+tags: gospel, blues, grace note
+description: The church-piano move: crush the ♭3 into the 3rd and sit on the 6th, on the I7 and again on the IV7.
+---
+M:4/4
+L:1/8
+K:C
+"C7" {^D}E2 CA, {^D}E2 G2 | "F7" {^G}A2 FD {^G}A2 c2 |]

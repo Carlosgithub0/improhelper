@@ -24,7 +24,7 @@ export interface LickTimeline {
 interface Elem {
   el_type: string;
   duration?: number;
-  chord?: { name: string }[];
+  chord?: { name: string; position?: string }[];
   startChar: number;
   rest?: unknown;
   startTriplet?: number;
@@ -53,9 +53,10 @@ export function lickTimeline(tune: TuneObject): LickTimeline {
         barStart = t;
       } else if (el.el_type === 'note') {
         if (el.startTriplet) mult = el.tripletMultiplier ?? 1;
-        if (el.chord?.length) {
+        const sym = el.chord?.find((c) => !c.position || c.position === 'default');
+        if (sym) {
           if (el.rest || !noteStarts.has(el.startChar)) misplaced.push(el.startChar);
-          chords.push({ symbol: plainSymbol(el.chord[0]!.name), start: t });
+          chords.push({ symbol: plainSymbol(sym.name), start: t });
         }
         t += (el.duration ?? 0) * mult;
         if (el.endTriplet) mult = 1;

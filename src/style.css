@@ -24,28 +24,44 @@ body {
 
 button { font: inherit; color: inherit; cursor: pointer; }
 
-/* Layout: lead sheet on the left, controls on the right, play button under the controls. */
+/* Layout: stage (strip, sheet, keyboard) and the setup panel side by side, transport along the
+   bottom. Everything fits the screen; nothing scrolls. While playing, setup is shelved. */
 .practice {
   display: grid;
-  grid-template-columns: 1fr minmax(240px, 300px);
-  grid-template-rows: 1fr auto;
-  grid-template-areas: 'stage controls' 'stage play';
-  gap: 12px;
+  grid-template-columns: 1fr minmax(260px, 320px);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas: 'stage setup' 'transport transport';
+  gap: 10px;
   height: 100vh;
-  padding: 12px;
+  height: 100dvh;
+  padding: 10px;
+  overflow: hidden;
+  position: relative;
 }
-
-.practice.panel-hidden { grid-template-columns: 1fr 140px; grid-template-areas: 'stage .' 'stage play'; }
-.practice.panel-hidden .controls { display: none; }
+.practice.setup-hidden { grid-template-columns: 1fr; grid-template-areas: 'stage' 'transport'; }
+.practice.setup-hidden .setup { display: none; }
+/* Opened while playing: over the stage, so the sheet doesn't move. */
+.practice.setup-overlay { grid-template-columns: 1fr; grid-template-areas: 'stage' 'transport'; }
+.practice.setup-overlay .setup {
+  display: grid;
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  bottom: 96px;
+  width: min(380px, calc(100% - 20px));
+  z-index: 5;
+  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.6);
+  border: 1px solid var(--line);
+}
 
 @media (orientation: portrait), (max-width: 760px) {
   .practice {
     grid-template-columns: 1fr;
-    grid-template-rows: 1fr auto auto;
-    grid-template-areas: 'stage' 'controls' 'play';
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    grid-template-areas: 'stage' 'setup' 'transport';
   }
-  .practice .controls { max-height: 38vh; }
-  .practice.panel-hidden { grid-template-columns: 1fr; grid-template-rows: 1fr auto; grid-template-areas: 'stage' 'play'; }
+  .practice.setup-hidden, .practice.setup-overlay { grid-template-rows: minmax(0, 1fr) auto; }
+  .practice.setup-overlay .setup { left: 10px; right: 10px; width: auto; top: auto; max-height: 70%; }
 }
 
 .stage {
@@ -58,18 +74,20 @@ button { font: inherit; color: inherit; cursor: pointer; }
   min-height: 0;
 }
 
-/* One-line status strip. */
+/* Status strip: two fixed lines so nothing jumps while playing. */
 .strip {
   display: flex;
-  align-items: center;
-  gap: 18px;
-  padding: 10px 14px;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 14px 6px;
   border-bottom: 1px solid var(--line);
-  font-size: 1.05rem;
   white-space: nowrap;
-  flex-wrap: wrap;
-  row-gap: 6px;
 }
+.line1 { display: flex; align-items: baseline; gap: 16px; height: 2.1rem; overflow: hidden; }
+.line2 { display: flex; align-items: center; gap: 12px; height: 34px; }
+.info { flex: 1; min-width: 0; display: flex; gap: 14px; align-items: center; overflow: hidden; color: var(--muted); font-size: 0.9rem; }
+.tools { display: flex; gap: 6px; flex: none; }
+.tools .ghost { padding: 4px 10px; font-size: 0.9rem; }
 
 .keychange { color: var(--muted); font-size: 0.95rem; }
 .keychange.next { color: var(--accent); font-weight: 600; }
@@ -95,14 +113,15 @@ input[type='text'], input[type='number'] {
 input.invalid { border-color: #c0504d; }
 [hidden] { display: none !important; }
 
-.now-chord b { font-size: 1.5rem; }
-.now-chord span { color: var(--accent); margin-left: 6px; }
-.next { color: var(--muted); }
-.next b { color: var(--fg); }
-.pos { color: var(--muted); font-size: 0.9rem; }
-.status { color: var(--muted); font-size: 0.85rem; margin-left: auto; }
+/* Fixed widths: a longer chord name doesn't push "next" around. */
+.now-chord { flex: 0 1 18rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.now-chord b { font-size: 1.7rem; }
+.now-chord span { color: var(--accent); margin-left: 8px; font-size: 1rem; }
+.next { flex: 0 1 10rem; min-width: 0; overflow: hidden; color: var(--muted); }
+.next b { color: var(--fg); font-size: 1.2rem; }
+.status { margin-left: auto; font-size: 0.85rem; }
 
-.beats { display: flex; gap: 6px; }
+.beats { display: flex; gap: 6px; margin-left: auto; align-self: center; flex: none; }
 .beats i { width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
 .beats i.on { background: var(--accent); }
 
@@ -116,11 +135,12 @@ input.invalid { border-color: #c0504d; }
 .ghost.off { color: var(--muted); text-decoration: line-through; }
 
 /* Lead sheet: 4 bars a row, rows share the available height. */
+.sheet:not(.ref-sheet) { container-type: size; }
 .sheet {
   flex: 1;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  grid-template-rows: repeat(var(--rows, 4), minmax(56px, 150px));
+  grid-template-rows: repeat(var(--rows, 4), minmax(36px, 150px));
   align-content: start;
   padding: 10px 14px 14px;
   min-height: 0;
@@ -151,7 +171,8 @@ input.invalid { border-color: #c0504d; }
 }
 
 .sym {
-  font-size: calc(clamp(1.1rem, 2.6vw, 2.2rem) * var(--fit, 1));
+  /* Sized by the sheet's width and by the height of a row, so long forms still fit without scrolling. */
+  font-size: calc(clamp(0.9rem, min(2.6vw, 100cqh / var(--rows, 4) * 0.4), 2.2rem) * var(--fit, 1));
   font-weight: 650;
   white-space: nowrap;
 }
@@ -201,26 +222,34 @@ input.invalid { border-color: #c0504d; }
   background: var(--accent);
 }
 
-.controls {
-  grid-area: controls;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+.setup {
+  grid-area: setup;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-content: start;
+  gap: 10px 10px;
   background: var(--panel);
   border-radius: 12px;
-  padding: 14px;
+  padding: 12px;
   overflow: auto;
+  min-height: 0;
 }
-
-.controls label {
+.setup label {
   display: flex;
   flex-direction: column;
   gap: 4px;
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: 0.8rem;
+  min-width: 0;
 }
-
-.controls label span { color: var(--fg); }
+.setup label.wide, .setup .pins, .setup label.check { grid-column: 1 / -1; }
+.setup label.check { flex-direction: row; align-items: center; gap: 8px; font-size: 0.95rem; color: var(--fg); }
+.setup label.check input { width: 22px; height: 22px; accent-color: var(--accent); }
+.setup label.off { opacity: 0.35; pointer-events: none; }
+.setup .pair { display: flex; gap: 6px; }
+.setup .pair > * { min-width: 0; }
+.setup .pair input[type='number'] { width: 70px; flex: none; }
+select.concealed { color: transparent; }
 
 select, input[type='range'] { width: 100%; }
 
@@ -236,18 +265,39 @@ select {
 
 input[type='range'] { accent-color: var(--accent); height: 26px; }
 
+/* Transport: always on screen. */
+.transport {
+  grid-area: transport;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--panel);
+  border-radius: 12px;
+  padding: 8px 12px;
+  min-width: 0;
+}
 .play {
-  grid-area: play;
+  flex: 0 0 150px;
+  height: 64px;
   font-size: 1.4rem;
   font-weight: 700;
-  padding: 16px;
   border: 0;
   border-radius: 12px;
   background: var(--accent);
   color: #111;
 }
-
 .play.active { background: var(--line); color: var(--fg); }
+.tempo { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; }
+.tempo .step { width: 40px; height: 40px; padding: 0; font-size: 1.3rem; flex: none; }
+.bpm { display: flex; flex-direction: column; align-items: center; width: 44px; flex: none; line-height: 1.1; }
+.bpm b { font-size: 1.2rem; }
+.bpm small { color: var(--muted); font-size: 0.7rem; }
+.tempo input { flex: 1; min-width: 60px; }
+.mixer { display: flex; gap: 4px; flex: none; }
+.mixer label { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 0.9rem; }
+.vfader { writing-mode: vertical-lr; direction: rtl; width: 30px !important; height: 50px !important; margin: 0; }
+.setup-btn { flex: none; height: 48px; padding: 0 14px; }
+.setup-btn.on { border-color: var(--accent); color: var(--accent); }
 
 .build {
   position: fixed;
@@ -294,8 +344,8 @@ input[type='range'] { accent-color: var(--accent); height: 26px; }
 .pick::after { content: ' ▾'; color: var(--muted); }
 
 /* Pins. */
-.pins { display: flex; flex-direction: column; gap: 6px; }
-.pin { display: flex; gap: 4px; }
+.pins { display: flex; flex-wrap: wrap; gap: 6px; }
+.pin { display: flex; gap: 2px; flex: 1 1 140px; min-width: 0; }
 .pin-load {
   flex: 1;
   text-align: left;
@@ -306,7 +356,9 @@ input[type='range'] { accent-color: var(--accent); height: 26px; }
   display: flex;
   flex-direction: column;
 }
-.pin-load small { color: var(--muted); }
+.pin-load small { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.pin-load b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; font-size: 0.9rem; }
+.pin-load { min-width: 0; padding: 4px 8px; }
 .pin-del, .pin-add {
   background: transparent;
   border: 1px dashed var(--line);
@@ -361,6 +413,8 @@ input[type='range'] { accent-color: var(--accent); height: 26px; }
 
 /* Scale ideas: chord / section / whole form. */
 .ideas {
+  height: 96px;
+  overflow: hidden;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 10px;
@@ -533,3 +587,13 @@ input[type='range'] { accent-color: var(--accent); height: 26px; }
   .ref-split { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
   .ref-list { max-height: 30vh; border-right: none; border-bottom: 1px solid var(--line); }
 }
+
+/* Reharmonized chords (and whole bars) stand out from the chart as written. */
+.cell.reharm .sym { color: #7cc4ff; }
+.bar.reharm { background: rgba(124, 196, 255, 0.06); }
+.cell.now.reharm .sym { color: #b4dcff; text-shadow: 0 0 1px #7cc4ff; }
+/* Ear training: hidden chords keep their place in the bar. */
+.cell.hide { position: relative; }
+.cell.hide > * { visibility: hidden; }
+.cell.hide::before { content: '?'; position: absolute; inset: 0; display: flex; align-items: center; padding-left: 6px; font-size: 1.6rem; color: var(--line); font-weight: 700; }
+.ideas .none { margin: 0; align-self: center; grid-column: 1 / -1; }

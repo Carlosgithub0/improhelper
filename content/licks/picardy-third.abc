@@ -1,0 +1,12 @@
+title: Picardy third
+context: Game & classical
+key: Am
+tempo: 90
+feel: straight
+tags: Bach, cadence, minor to major
+description: A minor-key cadence that ends on the major tonic, as Bach often ended his chorales: the C♯ is the surprise.
+---
+M:4/4
+L:1/8
+K:Am
+"Dm" dfaf "E7" ^ged=B | "A" ^c8 |]

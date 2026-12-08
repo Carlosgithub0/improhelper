@@ -1,0 +1,12 @@
+title: Coltrane 1–2–3–5 cells
+context: Jazz forms & substitutions
+key: C
+tempo: 200
+feel: straight
+tags: Coltrane, Giant Steps, digital patterns
+description: The 1–2–3–5 pattern Coltrane used to get through fast key centres, one cell per chord over the Coltrane substitution of ii–V–I.
+---
+M:4/4
+L:1/8
+K:C
+"Dm7" DEFA "Eb7" _EFG_B | "Abmaj7" _A_Bc_e "B7" =B^c^d^f | "Emaj7" e^f^gb "G7" gabd' | "Cmaj7" c'8 |]

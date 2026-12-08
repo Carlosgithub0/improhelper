@@ -1,0 +1,12 @@
+title: Minor conversion (Pat Martino)
+context: Major ii–V–I
+key: C
+tempo: 170
+feel: swing
+tags: Pat Martino, minor conversion, superimposition
+description: Pat Martino's minor conversion: think Dm over G7 (the minor chord a fifth above the root) and the whole dominant sounds like a ii–V line.
+---
+M:4/4
+L:1/8
+K:C
+"G7" DFAc edcA | "Cmaj7" B2G2 E4 |]

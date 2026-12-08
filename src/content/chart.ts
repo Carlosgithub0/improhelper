@@ -18,6 +18,8 @@ export interface ChartChord {
   readonly beats: number;
   /** Scale id forced by the chart, e.g. Cm7{dorian}. */
   readonly scale?: string;
+  /** Not in the chart as written: put in by the reharmonizer. */
+  readonly reharm?: boolean;
 }
 
 export interface Bar {

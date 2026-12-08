@@ -1,10 +1,11 @@
-import { transposeChart, type Chart, type ChartChord } from '../content/chart';
+import { transposeChart, type Bar, type Chart, type ChartChord } from '../content/chart';
 import type { StyleId } from '../content/styles';
 import type { Key } from '../theory/keys';
 import { DrumKit } from './drumkit';
 import { barContext, segmentsOf } from './harmony';
 import { NO_KEY_PLAN, changesAfter, chorusesUntilChange, nextKeyInPlan, type KeyPlan } from './keyPlan';
 import { loadVoice, type SoundKind, type Voice } from './instruments';
+import { reharmonize, type ReharmLevel } from './reharm';
 import { getStyle } from './styles';
 import type { NoteEvent, Part, Style, StyleState } from './types';
 
@@ -16,7 +17,14 @@ export interface Position {
   readonly beat: number;
   readonly chord: ChartChord | null;
   readonly next: ChartChord | null;
+  /** The chart as written (in the current key): what the sheet shows by default. */
   readonly chart: Chart;
+  /** What is actually played this chorus (differs from chart when reharmonizing). */
+  readonly bars: readonly Bar[];
+  /** Next chorus as it will be played, if it stays in this key; null otherwise. */
+  readonly nextBars: readonly Bar[] | null;
+  /** How many bars ahead reharmonized bars are shown (0 = only once they're played). */
+  readonly cue: number;
   /** Key coming up next, and in how many choruses (1 = after this one); null if none. */
   readonly nextKey: Key | null;
   readonly keyChangeIn: number | null;
@@ -57,7 +65,15 @@ export class Player {
   private readonly voices = new Map<SoundKind, Voice>();
 
   private original?: Chart;
+  /** The chart as written, in the current key. */
   private current?: Chart;
+  /** What this chorus plays: current, or a reharmonized version of it. */
+  private playing?: Chart;
+  /** Reharmonized versions (in the original key) of this chorus and the next. */
+  private versionNow?: Chart;
+  private versionNext?: Chart;
+  reharmLevel: ReharmLevel = 0;
+  cueBars = 1;
   private key?: Key;
   private pendingKey?: Key;
   /** Next key chosen by the practice plan, fixed in advance so it can be shown. */
@@ -98,6 +114,8 @@ export class Player {
     this.pendingKey = undefined;
     this.plannedKey = undefined;
     this.current = transposeChart(chart, key);
+    this.playing = this.current;
+    this.versionNow = this.versionNext = undefined;
     this.bar = 0;
     this.chorus = 0;
     this.state = {};
@@ -110,7 +128,21 @@ export class Player {
     else {
       this.key = key;
       this.current = transposeChart(this.original, key);
+      this.playing = this.current;
     }
+  }
+
+  /** Reharmonization level and how far ahead changes are shown; a new level starts with the next chorus. */
+  setReharm(level: ReharmLevel, cue: number): void {
+    const changed = level !== this.reharmLevel;
+    this.reharmLevel = level;
+    this.cueBars = cue;
+    if (changed && this.original && this.status === 'playing') this.versionNext = reharmonize(this.original, level);
+  }
+
+  /** The next chorus as it will be played, in a given key. */
+  private nextPlaying(key: Key): Chart {
+    return transposeChart(this.versionNext ?? this.original!, key);
   }
 
   setKeyPlan(plan: KeyPlan): void {
@@ -204,6 +236,9 @@ export class Player {
     this.bar = 0;
     this.chorus = 0;
     this.state = {};
+    this.versionNow = reharmonize(this.original!, this.reharmLevel);
+    this.versionNext = reharmonize(this.original!, this.reharmLevel);
+    this.playing = transposeChart(this.versionNow, this.key!);
     this.countInLeft = this.countInBars;
     this.queue = [];
     this.nextBarTime = ctx.currentTime + 0.15;
@@ -303,7 +338,8 @@ export class Player {
 
   private scheduleBar(): void {
     const ctx = this.ctx!;
-    const chart = this.current!;
+    const chart = this.playing ?? this.current!;
+    const base = this.current!;
     const spb = 60 / this.tempo;
     const barStart = this.nextBarTime;
     const countIn = this.countInLeft > 0;
@@ -350,17 +386,21 @@ export class Player {
     const { nextKey, keyChangeIn } = this.upcoming(chorus);
     // On the last bar before a key change, "next" is the first chord in the new key.
     const lastBar = !countIn && barIndex === chart.bars.length - 1;
-    const formTop =
-      lastBar && keyChangeIn === 1 && nextKey && this.original
-        ? transposeChart(this.original, nextKey).bars[0]!.chords[0]!
-        : chart.bars[0]!.chords[0]!;
+    const changingKey = keyChangeIn === 1 && nextKey && this.original ? nextKey : null;
+    const nextChart = this.original && this.key ? this.nextPlaying(changingKey ?? this.key) : chart;
+    const formTop = nextChart.bars[0]!.chords[0]!;
+    const formTopBase = (changingKey && this.original ? transposeChart(this.original, changingKey) : base).bars[0]!.chords[0]!;
+    // With cue 0, a reharmonized chord in a later bar stays a surprise: "next" shows the chord as written.
+    const surprise = this.reharmLevel > 0 && this.cueBars === 0;
+    const nextBars = changingKey ? null : nextChart.bars;
     for (let b = 0; b < chart.time.beats; b++) {
       const segIdx = segs.findIndex((s) => b >= s.start && b < s.start + s.beats);
       const seg = segs[segIdx]!;
       const nextSeg = segs[segIdx + 1];
       const nextChord = countIn
-        ? chart.bars[0]!.chords[0]!
-        : (nextSeg?.chord ?? (lastBar ? formTop : chart.bars[barIndex + 1]!.chords[0]!));
+        ? (surprise ? base : chart).bars[0]!.chords[0]!
+        : (nextSeg?.chord ??
+          (lastBar ? (surprise ? formTopBase : formTop) : (surprise ? base : chart).bars[barIndex + 1]!.chords[0]!));
       const pos: Position = {
         countIn,
         chorus,
@@ -368,7 +408,10 @@ export class Player {
         beat: b,
         chord: countIn ? null : seg.chord,
         next: nextChord,
-        chart,
+        chart: base,
+        bars: chart.bars,
+        nextBars,
+        cue: this.cueBars,
         nextKey,
         keyChangeIn,
       };
@@ -396,6 +439,11 @@ export class Player {
         this.pendingKey = undefined;
         this.plannedKey = undefined;
         this.current = transposeChart(this.original, next);
+      }
+      if (this.original && this.key) {
+        this.versionNow = this.versionNext ?? reharmonize(this.original, this.reharmLevel);
+        this.versionNext = reharmonize(this.original, this.reharmLevel);
+        this.playing = transposeChart(this.versionNow, this.key);
       }
     }
   }

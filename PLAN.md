@@ -100,11 +100,14 @@ The visuals stay in time with the audio through the Tone.js Transport plus `Tone
    - **Scales:** any root; degrees, how it differs from major, keyboard, play up and down, seventh chords in the scale, chords it's a first choice for, other modes with the same notes.
    - **Chord → scale:** 19 chord types on any root, ranked scales with avoid notes; tap one to explore it.
    - **Progressions:** the lead sheet in any key with roman numerals (secondary dominants and tritone subs named by target), cadences and key areas outlined on the sheet, whole-form scales, "Practise this".
-   - **Licks:** 22 original licks in ABC (`content/licks`), notation transposed to any key, playback with chords, tempo and swing, the note being played highlighted.
+   - **Licks:** 23 licks in ABC (`content/licks`): named vocabulary (The Lick, Coltrane 1–2–3–5 cells, Barry Harris bebop scale, Pat Martino minor conversion, McCoy Tyner fourths, So What voicings, gospel crush, Picardy third, Neapolitan sixth, Mario cadence, "Shave and a haircut"…) plus idiomatic lines; notation in any key, playback with chords, tempo and swing, the note being played highlighted. No transcriptions of recorded solos: they're copyrighted and couldn't be checked note for note.
 8. **Practice features.** Key cycling, tempo ramp, remembered settings, keeping the screen awake.
 9. **MIDI input.** Show the notes you play on the keyboard strip, coloured by how they relate to the current chord (chord tone, tension or outside). Optional stats per chorus.
 
 ## Added along the way
+- **No-scroll layout:** two fixed strip lines (nothing jumps while playing); transport always on screen (play, tempo − / + and slider, a 3-fader mixer); the setup panel docks beside the sheet when stopped and is shelved behind ☰ Setup while playing (it opens over the stage).
+- **Reharmonize on the fly** (setup): Off / Light (colours, tritone subs) / Medium (+ related ii, secondary dominants, backdoor, passing diminished, modal interchange) / Heavy (+ chromatic approach chords, Coltrane changes, faster harmonic rhythm). A fresh version every chorus; the form and bar lengths never change. "Show new chords" sets how many bars ahead reharmonized bars appear on the sheet (in blue): when played, 1, 2 or 4 bars.
+- **Ear training** (setup): chords hidden on the sheet and the strip until heard (a chord shows once the next one starts), ideas and keyboard off; Stop reveals everything. "🎲 Surprise me" in the progression picker picks a random progression and key and hides its name too.
 - **Library and style pickers:** grouped, full-screen tiles instead of long menus. Charts declare `group:`.
 - **Pins:** up to 3 saved setups (chart, style, key, tempo, key plan, mix). The last setup and view toggles are restored at launch.
 - **Scale ideas (optional, "Ideas" button):** three levels for the current position:

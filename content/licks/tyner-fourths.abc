@@ -1,0 +1,12 @@
+title: Pentatonic fourths and side-step (McCoy Tyner)
+context: Modal & fusion
+key: Dm
+tempo: 200
+feel: straight
+tags: McCoy Tyner, pentatonic, fourths, outside
+description: McCoy Tyner's sound: D minor pentatonic in fourths, side-stepped up a half step to E♭ minor pentatonic, then back inside.
+---
+M:4/4
+L:1/8
+K:Ddor
+"Dm7" dAGD cGFC | "^side-step"_e_B_A_E _d_A_G_D | dAGD cGFC |]

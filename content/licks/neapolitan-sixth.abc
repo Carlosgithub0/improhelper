@@ -1,0 +1,12 @@
+title: Neapolitan sixth
+context: Game & classical
+key: Am
+tempo: 90
+feel: straight
+tags: Neapolitan, ♭II, cadence, classical
+description: The ♭II chord in first inversion before V: B♭ falls a diminished third to G♯. Pure 19th-century drama.
+---
+M:4/4
+L:1/8
+K:Am
+"Bb/D" df_bf "E7" ^ged=B | "Am" c2 A6 |]

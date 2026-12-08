@@ -1,10 +1,11 @@
-import type { Chart, ChartChord } from '../content/chart';
+import type { Bar, Chart, ChartChord } from '../content/chart';
 import { PROGRESSIONS, getProgression, progressionGroups } from '../content/library';
 import { STYLE_INFO, styleName, type StyleId } from '../content/styles';
 import { scaleFor } from '../engine/harmony';
 import { IdeasEngine, ideaName, type Ideas, type ScaleIdea } from '../engine/ideas';
 import { KEY_STEPS, NO_KEY_PLAN, parseKeyList, type KeyStep } from '../engine/keyPlan';
 import { Player, type Position } from '../engine/player';
+import { REHARM_LEVELS, sameChords, type ReharmLevel } from '../engine/reharm';
 import type { Part } from '../engine/types';
 import { KEY_TONICS, keyName, parseKey, type Key } from '../theory/keys';
 import { noteName, pitchClass } from '../theory/notes';
@@ -15,9 +16,24 @@ import { openReference } from './reference';
 import { MAX_PINS, loadLast, loadPins, loadPrefs, saveLast, savePins, savePrefs, type Setup } from './setups';
 
 type Level = 'chord' | 'section' | 'form';
-const PARTS: Part[] = ['drums', 'bass', 'harmony'];
+const PARTS: { part: Part; icon: string; name: string }[] = [
+  { part: 'drums', icon: '🥁', name: 'Drums' },
+  { part: 'bass', icon: '🎸', name: 'Bass' },
+  { part: 'harmony', icon: '🎹', name: 'Harmony' },
+];
+const CUES = [
+  { v: 0, label: 'When played (surprise)' },
+  { v: 1, label: '1 bar ahead' },
+  { v: 2, label: '2 bars ahead' },
+  { v: 4, label: '4 bars ahead' },
+];
+const SURPRISE = '__surprise';
 
-/** Practice screen: lead sheet with status strip, optional scale ideas and keyboard, controls panel with pins. */
+/**
+ * Practice screen: status strip, lead sheet, optional scale ideas and keyboard; the setup
+ * panel docks beside it when stopped and is shelved behind ☰ while playing; the transport
+ * (play, tempo, mixer) stays put at the bottom. Nothing scrolls.
+ */
 export function mountPractice(root: HTMLElement): void {
   const player = new Player();
   const ideasEngine = new IdeasEngine();
@@ -28,54 +44,78 @@ export function mountPractice(root: HTMLElement): void {
     <main class="practice">
       <section class="stage">
         <header class="strip">
-          <div class="now-chord"><b id="chord">–</b> <span id="scale"></span></div>
-          <div class="next">next <b id="next">–</b></div>
-          <div class="pos" id="pos">–</div>
-          <div class="beats" id="beats"></div>
-          <div class="keychange" id="keychange"></div>
-          <div class="status" id="status"></div>
-          <button id="libBtn" class="ghost" title="Scales, chords, progressions and licks">Library</button>
-          <button id="ideasBtn" class="ghost" title="Scale ideas">Ideas</button>
-          <button id="scalesBtn" class="ghost" title="Scale names on the sheet">Scales</button>
-          <button id="keysBtn" class="ghost" title="Keyboard">Keys</button>
-          <button id="panelBtn" class="ghost" title="Show or hide controls">☰</button>
+          <div class="line1">
+            <div class="now-chord"><b id="chord">–</b><span id="scale"></span></div>
+            <div class="next">next <b id="next">–</b></div>
+            <div class="beats" id="beats"></div>
+          </div>
+          <div class="line2">
+            <div class="info"><span id="pos">–</span><span class="keychange" id="keychange"></span><span class="status" id="status"></span></div>
+            <div class="tools">
+              <button id="libBtn" class="ghost" title="Scales, chords, progressions and licks">Library</button>
+              <button id="ideasBtn" class="ghost" title="Scale ideas">Ideas</button>
+              <button id="scalesBtn" class="ghost" title="Scale names on the sheet">Scales</button>
+              <button id="keysBtn" class="ghost" title="Keyboard">Keys</button>
+            </div>
+          </div>
         </header>
         <div class="ideas" id="ideas"></div>
         <div class="sheet" id="sheet"></div>
         <div class="keys" id="keys"></div>
       </section>
-      <section class="controls" id="controls">
+      <section class="setup" id="setup">
         <div class="pins" id="pins"></div>
-        <label>Progression <button id="chartBtn" class="pick"></button></label>
-        <label>Style <button id="styleBtn" class="pick"></button></label>
+        <label class="wide">Progression <button id="chartBtn" class="pick"></button></label>
+        <label class="wide">Style <button id="styleBtn" class="pick"></button></label>
         <label>Key <select id="key"></select></label>
         <label>Change key
-          <select id="every">
-            <option value="0">Never</option>
-            <option value="1">After every chorus</option>
-            <option value="2">Every 2 choruses</option>
-            <option value="4">Every 4 choruses</option>
-            <option value="n">Every … choruses</option>
-          </select>
-          <input id="everyN" type="number" min="1" max="99" value="3" hidden>
+          <span class="pair">
+            <select id="every">
+              <option value="0">Never</option>
+              <option value="1">Every chorus</option>
+              <option value="2">Every 2 choruses</option>
+              <option value="4">Every 4 choruses</option>
+              <option value="n">Every … choruses</option>
+            </select>
+            <input id="everyN" type="number" min="1" max="99" value="3" hidden>
+          </span>
         </label>
-        <label id="stepRow" hidden>Move by
-          <select id="step">${KEY_STEPS.map((s) => `<option value="${s.id}">${s.label}</option>`).join('')}</select>
-          <input id="customKeys" type="text" placeholder="Keys, e.g. C Eb Gb A" hidden>
+        <label id="stepRow">Move by
+          <span class="pair">
+            <select id="step">${KEY_STEPS.map((s) => `<option value="${s.id}">${s.label}</option>`).join('')}</select>
+            <input id="customKeys" type="text" placeholder="C Eb Gb A" hidden>
+          </span>
         </label>
-        <label>Tempo <span id="tempoVal"></span><input id="tempo" type="range" min="40" max="320" step="2"></label>
-        ${PARTS.map((p) => `<label>${p[0]!.toUpperCase() + p.slice(1)} <input data-part="${p}" type="range" min="0" max="1" step="0.01"></label>`).join('')}
+        <label>Reharmonize <select id="reharm">${REHARM_LEVELS.map((l) => `<option value="${l.id}">${l.label}</option>`).join('')}</select></label>
+        <label id="cueRow">Show new chords <select id="cue">${CUES.map((c) => `<option value="${c.v}">${c.label}</option>`).join('')}</select></label>
+        <label class="check"><input id="ear" type="checkbox"> Ear training: hide chords until heard</label>
       </section>
-      <button id="play" class="play">Play</button>
+      <footer class="transport">
+        <button id="play" class="play">Play</button>
+        <div class="tempo">
+          <button class="ghost step" id="tempoDown" aria-label="Slower">−</button>
+          <span class="bpm"><b id="tempoVal"></b><small>bpm</small></span>
+          <button class="ghost step" id="tempoUp" aria-label="Faster">+</button>
+          <input id="tempo" type="range" min="40" max="320" step="2">
+        </div>
+        <div class="mixer">${PARTS.map(
+          (p) => `<label title="${p.name}"><input class="vfader" data-part="${p.part}" type="range" min="0" max="1" step="0.01"><span>${p.icon}</span></label>`,
+        ).join('')}</div>
+        <button id="panelBtn" class="ghost setup-btn" title="Progression, style, key, reharmonization">☰ Setup</button>
+      </footer>
     </main>`;
 
   const $ = <T extends HTMLElement>(id: string) => root.querySelector<T>(`#${id}`)!;
+  const practiceEl = root.querySelector<HTMLElement>('.practice')!;
   const keySel = $<HTMLSelectElement>('key');
   const tempo = $<HTMLInputElement>('tempo');
   const everySel = $<HTMLSelectElement>('every');
   const everyN = $<HTMLInputElement>('everyN');
   const stepSel = $<HTMLSelectElement>('step');
   const customKeys = $<HTMLInputElement>('customKeys');
+  const reharmSel = $<HTMLSelectElement>('reharm');
+  const cueSel = $<HTMLSelectElement>('cue');
+  const earBox = $<HTMLInputElement>('ear');
   const playBtn = $<HTMLButtonElement>('play');
   const volumeInputs = [...root.querySelectorAll<HTMLInputElement>('input[data-part]')];
   const sheet = new LeadSheet($('sheet'));
@@ -86,6 +126,14 @@ export function mountPractice(root: HTMLElement): void {
   let ideas: Ideas | null = null;
   let kb: { level: Level; index: number } = { level: 'chord', index: 0 };
   let at: { bar: number; cc: ChartChord | null } = { bar: 0, cc: null };
+  /** Ear training: chords stay hidden until played, and everything shows again after Stop. */
+  let revealed = true;
+  /** The progression was picked at random, so its name and key are hidden too. */
+  let surprise = false;
+  /** Setup panel opened over the stage while playing. */
+  let overlayOpen = false;
+
+  const earHidden = () => earBox.checked && !revealed;
 
   // ---------- Setup ----------
 
@@ -100,11 +148,15 @@ export function mountPractice(root: HTMLElement): void {
       step: stepSel.value as KeyStep,
       customKeys: customKeys.value,
       volumes: { drums: player.getVolume('drums'), bass: player.getVolume('bass'), harmony: player.getVolume('harmony') },
+      reharm: Number(reharmSel.value) as ReharmLevel,
+      cue: Number(cueSel.value),
+      ear: earBox.checked,
     };
   }
 
-  function applySetup(s: Partial<Setup> & { chart: string }) {
+  function applySetup(s: Partial<Setup> & { chart: string }, opts: { surprise?: boolean } = {}) {
     player.stop();
+    surprise = !!opts.surprise;
     chart = getProgression(s.chart) ?? PROGRESSIONS[0]!;
     player.setChart(chart);
     const tonics = KEY_TONICS[chart.key.mode];
@@ -118,14 +170,18 @@ export function mountPractice(root: HTMLElement): void {
     if (s.everyN !== undefined) everyN.value = String(s.everyN);
     if (s.step) stepSel.value = s.step;
     if (s.customKeys !== undefined) customKeys.value = s.customKeys;
+    if (s.reharm !== undefined) reharmSel.value = String(s.reharm);
+    if (s.cue !== undefined) cueSel.value = String(s.cue);
+    if (s.ear !== undefined) earBox.checked = s.ear;
     for (const input of volumeInputs) {
       const part = input.dataset.part as Part;
       const v = s.volumes?.[part] ?? player.getVolume(part);
       player.setVolume(part, v);
       input.value = String(v);
     }
-    $('chartBtn').textContent = chart.title;
+    revealed = !earBox.checked;
     applyKeyPlan();
+    applyReharm();
     showIdle();
     changed();
   }
@@ -137,6 +193,7 @@ export function mountPractice(root: HTMLElement): void {
   }
 
   function setTempo(v: number) {
+    v = Math.max(40, Math.min(320, v));
     tempo.value = String(v);
     player.tempo = v;
     $('tempoVal').textContent = `${v}`;
@@ -145,12 +202,18 @@ export function mountPractice(root: HTMLElement): void {
   function applyKeyPlan() {
     const n = everySel.value === 'n' ? Math.max(1, Number(everyN.value) || 1) : Number(everySel.value);
     everyN.hidden = everySel.value !== 'n';
-    $('stepRow').hidden = n === 0;
+    $('stepRow').classList.toggle('off', n === 0);
     const step = stepSel.value as KeyStep;
     customKeys.hidden = step !== 'custom';
     const { keys: custom, bad } = parseKeyList(customKeys.value, chart.key.mode);
     customKeys.classList.toggle('invalid', bad.length > 0);
     player.setKeyPlan(n === 0 ? NO_KEY_PLAN : { every: n, step, custom });
+  }
+
+  function applyReharm() {
+    const level = Number(reharmSel.value) as ReharmLevel;
+    $('cueRow').classList.toggle('off', level === 0);
+    player.setReharm(level, Number(cueSel.value));
   }
 
   /** Remember the setup for the next launch. */
@@ -166,11 +229,11 @@ export function mountPractice(root: HTMLElement): void {
         .map((p, i) =>
           p
             ? `<div class="pin"><button class="pin-load" data-i="${i}"><b>${getProgression(p.chart)?.title ?? p.chart}</b>
-                 <small>${styleName(p.style)} · ${p.key} · ${p.tempo}${p.every !== '0' ? ' · keys ↻' : ''}</small></button>
+                 <small>${styleName(p.style)} · ${p.key} · ${p.tempo}${p.every !== '0' ? ' · keys ↻' : ''}${p.reharm ? ' · reharm' : ''}${p.ear ? ' · ear' : ''}</small></button>
                  <button class="pin-del" data-i="${i}" aria-label="Unpin">✕</button></div>`
             : '',
         )
-        .join('') + (used < MAX_PINS ? `<button class="pin-add">📌 Pin this setup (${used}/${MAX_PINS})</button>` : '');
+        .join('') + (used < MAX_PINS ? `<button class="pin-add">📌 Pin (${used}/${MAX_PINS})</button>` : '');
   }
   $('pins').addEventListener('click', (e) => {
     const t = (e.target as HTMLElement).closest<HTMLElement>('button');
@@ -187,6 +250,12 @@ export function mountPractice(root: HTMLElement): void {
   // ---------- Display ----------
 
   function showStrip(cc: ChartChord | null, next: ChartChord | null) {
+    if (earHidden()) {
+      $('chord').textContent = '?';
+      $('scale').textContent = '';
+      $('next').textContent = '?';
+      return;
+    }
     $('chord').textContent = cc ? prettySymbol(cc.symbol) : '–';
     const s = cc?.chord ? scaleFor(cc, player.chart!.key) : null;
     $('scale').textContent = s && cc?.chord ? `${noteName(cc.chord.root, true)} ${s.name}` : '';
@@ -203,6 +272,13 @@ export function mountPractice(root: HTMLElement): void {
   function showHelpers(bar: number, cc: ChartChord | null) {
     at = { bar, cc };
     const c = player.chart!;
+    if (earHidden()) {
+      ideas = null;
+      keys.show(new Map());
+      sheet.markArea(null);
+      $('ideas').innerHTML = '<p class="none">Ear training: ideas and keyboard come back when you stop.</p>';
+      return;
+    }
     ideas = prefs.showIdeas ? ideasEngine.ideas(c, bar, cc) : null;
     // The keyboard shows the chosen idea; the chord's own scale when none is chosen.
     const picked = kb.level === 'chord' && kb.index === 0 ? undefined : pickedIdea();
@@ -240,17 +316,27 @@ export function mountPractice(root: HTMLElement): void {
     showHelpers(at.bar, at.cc);
   });
 
+  function showSetupLabels() {
+    const hide = surprise && earHidden();
+    $('chartBtn').textContent = hide ? '🎲 Surprise (stop to reveal)' : chart.title;
+    keySel.classList.toggle('concealed', hide);
+  }
+
   function showIdle() {
     const c = player.chart;
     if (!c) return;
+    sheet.setMasked(earBox.checked);
     sheet.render(c);
     sheet.update(null);
+    sheet.applyMask(revealed ? { bar: c.bars.length, beat: 0 } : null);
     const first = c.bars[0]!.chords[0]!;
     showStrip(first, c.bars[1]?.chords[0] ?? null);
     showHelpers(0, first);
-    $('pos').textContent = `${keyName(c.key, true)} · ${c.time.beats}/${c.time.unit} · ${c.bars.length} bars`;
-    $('beats').innerHTML = '';
+    $('pos').textContent = `${earHidden() ? '?' : keyName(c.key, true)} · ${c.time.beats}/${c.time.unit} · ${c.bars.length} bars`;
+    $('beats').innerHTML = Array.from({ length: c.time.beats }, () => '<i></i>').join('');
     $('keychange').textContent = '';
+    showSetupLabels();
+    layout();
   }
 
   function showKeyChange(p: Position) {
@@ -260,7 +346,7 @@ export function mountPractice(root: HTMLElement): void {
       el.className = 'keychange';
       return;
     }
-    const k = keyName(p.nextKey, true);
+    const k = earHidden() ? 'new key' : keyName(p.nextKey, true);
     el.textContent = p.keyChangeIn === 1 ? `→ ${k} next chorus` : `→ ${k} in ${p.keyChangeIn} choruses`;
     const soon = p.keyChangeIn === 1 && !p.countIn && p.bar >= p.chart.bars.length - 2;
     el.className = `keychange${p.keyChangeIn === 1 ? ' next' : ''}${soon ? ' soon' : ''}`;
@@ -271,14 +357,30 @@ export function mountPractice(root: HTMLElement): void {
     if (t && keySel.value !== t) keySel.value = t;
   }
 
+  /** Bars to show as actually played: within `cue` bars ahead, this chorus or the next. */
+  function reharmView(p: Position): Map<number, Bar> {
+    const out = new Map<number, Bar>();
+    if (player.reharmLevel === 0) return out;
+    const n = p.chart.bars.length;
+    const cur = p.countIn ? -1 : p.bar;
+    for (let i = 0; i < n; i++) {
+      const ahead = i - cur;
+      const bar = ahead >= 0 ? (ahead <= p.cue ? p.bars[i] : undefined) : ahead + n <= p.cue ? p.nextBars?.[i] : undefined;
+      if (bar && !sameChords(bar, p.chart.bars[i]!)) out.set(i, bar);
+    }
+    return out;
+  }
+
   let lastShown = '';
   player.onPosition = (p) => {
     if (sheet.rendered !== p.chart) sheet.render(p.chart);
+    sheet.setOverrides(reharmView(p));
     sheet.update(p);
+    sheet.applyMask(p.countIn ? null : { bar: p.bar, beat: p.beat });
     if (p.countIn) {
       $('chord').textContent = `${p.beat + 1}`;
       $('scale').textContent = 'count-in';
-      $('next').textContent = p.next ? prettySymbol(p.next.symbol) : '–';
+      $('next').textContent = earHidden() ? '?' : p.next ? prettySymbol(p.next.symbol) : '–';
     } else {
       showStrip(p.chord, p.next);
       // Helpers only need refreshing when the chord (or key) changes.
@@ -288,7 +390,7 @@ export function mountPractice(root: HTMLElement): void {
         showHelpers(p.bar, p.chord);
       }
     }
-    $('pos').textContent = p.countIn ? '' : `${keyName(p.chart.key, true)} · chorus ${p.chorus + 1} · bar ${p.bar + 1}`;
+    $('pos').textContent = p.countIn ? 'count-in' : `${earHidden() ? '' : `${keyName(p.chart.key, true)} · `}chorus ${p.chorus + 1} · bar ${p.bar + 1}`;
     $('beats').innerHTML = Array.from({ length: p.chart.time.beats }, (_, i) => `<i class="${i === p.beat ? 'on' : ''}"></i>`).join('');
     showKeyChange(p);
     syncKeySelect(p.chart.key);
@@ -299,8 +401,11 @@ export function mountPractice(root: HTMLElement): void {
     $('status').textContent = detail ?? '';
     if (s === 'stopped') {
       lastShown = '';
+      revealed = true;
+      overlayOpen = false;
       showIdle();
     }
+    layout();
   };
 
   // ---------- Controls ----------
@@ -308,12 +413,21 @@ export function mountPractice(root: HTMLElement): void {
   $('chartBtn').onclick = () =>
     openPicker(
       'Progression',
-      progressionGroups().map((g) => ({
-        name: g.name,
-        items: g.charts.map((c) => ({ id: c.id, label: c.title, sub: `${keyName(c.key, true)} · ${c.time.beats}/${c.time.unit} · ${c.bars.length} bars` })),
-      })),
-      chart.id,
-      (id) => applySetup({ chart: id }),
+      [
+        { name: 'Ear training', items: [{ id: SURPRISE, label: '🎲 Surprise me', sub: 'Random progression and key, hidden until you stop' }] },
+        ...progressionGroups().map((g) => ({
+          name: g.name,
+          items: g.charts.map((c) => ({ id: c.id, label: c.title, sub: `${keyName(c.key, true)} · ${c.time.beats}/${c.time.unit} · ${c.bars.length} bars` })),
+        })),
+      ],
+      surprise ? '' : chart.id,
+      (id) => {
+        if (id !== SURPRISE) return applySetup({ ...currentSetup(), chart: id, key: undefined, style: undefined, tempo: undefined });
+        const pick = PROGRESSIONS[Math.floor(Math.random() * PROGRESSIONS.length)]!;
+        const tonics = KEY_TONICS[pick.key.mode];
+        earBox.checked = true;
+        applySetup({ ...currentSetup(), chart: pick.id, key: tonics[Math.floor(Math.random() * tonics.length)], style: undefined, tempo: undefined, ear: true }, { surprise: true });
+      },
     );
 
   $('styleBtn').onclick = () => {
@@ -321,7 +435,7 @@ export function mountPractice(root: HTMLElement): void {
     openPicker(
       'Style',
       [
-        { name: `Suggested for ${chart.title}`, items: chart.styles.map((id) => ({ id, label: styleName(id) })) },
+        { name: `Suggested for this progression`, items: chart.styles.map((id) => ({ id, label: styleName(id) })) },
         ...groups.map((g) => ({ name: g, items: STYLE_INFO.filter((s) => s.group === g).map((s) => ({ id: s.id, label: s.name })) })),
       ],
       style,
@@ -341,6 +455,12 @@ export function mountPractice(root: HTMLElement): void {
     setTempo(Number(tempo.value));
     changed();
   };
+  const nudge = (d: number) => () => {
+    setTempo(Number(tempo.value) + d);
+    changed();
+  };
+  $('tempoDown').onclick = nudge(-4);
+  $('tempoUp').onclick = nudge(4);
   for (const input of volumeInputs) {
     input.oninput = () => {
       player.setVolume(input.dataset.part as Part, Number(input.value));
@@ -353,18 +473,63 @@ export function mountPractice(root: HTMLElement): void {
       changed();
     };
   }
+  reharmSel.onchange = cueSel.onchange = () => {
+    applyReharm();
+    changed();
+  };
+  earBox.onchange = () => {
+    if (!earBox.checked) surprise = false;
+    revealed = !earBox.checked || player.status === 'stopped';
+    if (player.status === 'stopped') showIdle();
+    else sheet.setMasked(earBox.checked);
+    changed();
+  };
+  playBtn.onclick = () => {
+    if (player.status !== 'stopped') return player.stop();
+    revealed = !earBox.checked;
+    overlayOpen = false;
+    if (earBox.checked) {
+      sheet.setMasked(true);
+      sheet.applyMask(null);
+      showStrip(null, null);
+      showHelpers(0, null);
+      showSetupLabels();
+    }
+    void player.play();
+  };
   $('libBtn').onclick = () =>
     openReference({
       player,
       practice: (id, key) => applySetup({ ...currentSetup(), chart: id, key, style: getProgression(id)?.styles[0] ?? style, tempo: getProgression(id)?.tempo ?? Number(tempo.value) }),
     });
-  playBtn.onclick = () => (player.status === 'stopped' ? void player.play() : player.stop());
 
-  // ---------- View toggles ----------
+  // ---------- Layout and view toggles ----------
 
-  const practiceEl = root.querySelector<HTMLElement>('.practice')!;
+  /** Docked setup when stopped (unless hidden); shelved while playing, opened over the stage on demand. */
+  function layout() {
+    const playing = player.status !== 'stopped';
+    practiceEl.classList.toggle('playing', playing);
+    practiceEl.classList.toggle('setup-hidden', playing ? !overlayOpen : prefs.panelHidden);
+    practiceEl.classList.toggle('setup-overlay', playing && overlayOpen);
+    $('panelBtn').classList.toggle('on', playing ? overlayOpen : !prefs.panelHidden);
+  }
+  $('panelBtn').onclick = () => {
+    if (player.status !== 'stopped') overlayOpen = !overlayOpen;
+    else {
+      prefs.panelHidden = !prefs.panelHidden;
+      savePrefs(prefs);
+    }
+    layout();
+  };
+  // Tapping the stage closes the setup opened over it.
+  root.querySelector('.stage')!.addEventListener('click', () => {
+    if (overlayOpen) {
+      overlayOpen = false;
+      layout();
+    }
+  });
+
   function applyPrefs() {
-    practiceEl.classList.toggle('panel-hidden', prefs.panelHidden);
     $('sheet').classList.toggle('no-scales', !prefs.showScales);
     sheet.showScales = prefs.showScales;
     keys.setVisible(prefs.showKeys);
@@ -373,14 +538,14 @@ export function mountPractice(root: HTMLElement): void {
     $('keysBtn').classList.toggle('off', !prefs.showKeys);
     $('ideasBtn').classList.toggle('off', !prefs.showIdeas);
     savePrefs(prefs);
+    layout();
   }
-  const toggle = (k: keyof typeof prefs) => () => {
+  const toggle = (k: 'showScales' | 'showKeys' | 'showIdeas') => () => {
     prefs[k] = !prefs[k];
     if (k === 'showIdeas' && !prefs.showIdeas) kb = { level: 'chord', index: 0 };
     applyPrefs();
     if (k === 'showIdeas' && player.chart) showHelpers(at.bar, at.cc);
   };
-  $('panelBtn').onclick = toggle('panelHidden');
   $('scalesBtn').onclick = toggle('showScales');
   $('keysBtn').onclick = toggle('showKeys');
   $('ideasBtn').onclick = toggle('showIdeas');

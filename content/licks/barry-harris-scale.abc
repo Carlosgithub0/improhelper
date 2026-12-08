@@ -1,0 +1,12 @@
+title: Bebop scale, Barry Harris rule
+context: Major ii–V–I
+key: C
+tempo: 180
+feel: swing
+tags: Barry Harris, bebop scale, chord tones on the beat
+description: Barry Harris's rule: descend the dominant bebop scale from a chord tone on the beat and the added half step keeps G, F, D and B on the beats.
+---
+M:4/4
+L:1/8
+K:C
+"Dm7" FAce dcBA | "G7" g^f=fe dcBA | "Cmaj7" G2E2 C4 |]

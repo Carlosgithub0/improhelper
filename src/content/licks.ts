@@ -55,7 +55,7 @@ export const LICKS: readonly Lick[] = Object.entries(files)
   .map(([path, text]) => parseLick(path.split('/').pop()!.replace(/\.abc$/, ''), text))
   .sort((a, b) => a.title.localeCompare(b.title));
 
-const CONTEXT_ORDER = ['Major ii–V–I', 'Minor ii–V–i', 'Blues', 'Dominant colours', 'Modal & fusion', 'Brazilian', 'Game & classical'];
+const CONTEXT_ORDER = ['Major ii–V–I', 'Minor ii–V–i', 'Jazz forms & substitutions', 'Blues', 'Dominant colours', 'Modal & fusion', 'Brazilian', 'Game & classical', 'Endings & quotes'];
 
 export function lickGroups(): { name: string; licks: Lick[] }[] {
   const names = [...new Set(LICKS.map((l) => l.context))];
