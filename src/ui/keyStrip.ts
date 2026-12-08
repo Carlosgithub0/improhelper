@@ -21,6 +21,9 @@ const H = 64;
 const BW = 15;
 const BH = 40;
 
+export type PlayedClass = 'chord' | 'tension' | 'avoid' | 'outside' | 'neutral';
+const PLAYED: PlayedClass[] = ['chord', 'tension', 'avoid', 'outside', 'neutral'];
+
 export interface KeyMark {
   readonly role: DegreeRole;
   readonly label: string;
@@ -71,7 +74,7 @@ export class KeyStrip {
       WHITE_PCS.forEach((pc, i) => {
         const x = (o * 7 + i) * W;
         parts.push(
-          `<g class="k w" data-pc="${pc}"><rect x="${x + 0.5}" y="0.5" width="${W - 1}" height="${H - 1}" rx="3"/><text x="${x + W / 2}" y="${H - 8}"></text></g>`,
+          `<g class="k w" data-pc="${pc}"><rect x="${x + 0.5}" y="0.5" width="${W - 1}" height="${H - 1}" rx="3"/><circle class="dot" cx="${x + W / 2}" cy="${H - 26}" r="6"/><text x="${x + W / 2}" y="${H - 8}"></text></g>`,
         );
       });
     }
@@ -79,7 +82,7 @@ export class KeyStrip {
       for (const [pc, after] of BLACK_PCS) {
         const x = (o * 7 + after + 1) * W - BW / 2;
         parts.push(
-          `<g class="k b" data-pc="${pc}"><rect x="${x}" y="0" width="${BW}" height="${BH}" rx="2"/><text x="${x + BW / 2}" y="${BH - 7}"></text></g>`,
+          `<g class="k b" data-pc="${pc}"><rect x="${x}" y="0" width="${BW}" height="${BH}" rx="2"/><circle class="dot" cx="${x + BW / 2}" cy="${BH - 22}" r="5"/><text x="${x + BW / 2}" y="${BH - 7}"></text></g>`,
         );
       }
     }
@@ -95,8 +98,12 @@ export class KeyStrip {
     this.show(marksFor(cc, key, other));
   }
 
+  /** What each pitch class is right now (for classifying played notes). */
+  marks = new Map<number, KeyMark>();
+
   /** Colour and label keys by pitch class. */
   show(marks: Map<number, KeyMark>): void {
+    this.marks = marks;
     for (const k of this.keys) {
       const m = marks.get(k.pc);
       k.el.classList.remove('chord', 'tension', 'avoid', 'root');
@@ -115,6 +122,24 @@ export class KeyStrip {
     if (!k) return;
     k.el.classList.add('hit');
     setTimeout(() => k.el.classList.remove('hit'), ms);
+  }
+
+  /**
+   * Mark keys being played (from MIDI) with a dot, coloured by its class
+   * (chord, tension, avoid, outside or neutral). Notes outside the two octaves fold in.
+   */
+  played(notes: ReadonlyMap<number, PlayedClass>): void {
+    const byKey = new Map<SVGGElement, PlayedClass>();
+    for (const [midi, cls] of notes) {
+      const octave = Math.max(0, Math.min(OCTAVES - 1, Math.floor((midi - this.baseMidi) / 12)));
+      const k = this.keys.filter((x) => x.pc === midi % 12)[octave];
+      if (k) byKey.set(k.el, cls);
+    }
+    for (const k of this.keys) {
+      const cls = byKey.get(k.el);
+      k.el.classList.remove(...PLAYED.map((c) => `p-${c}`));
+      if (cls) k.el.classList.add(`p-${cls}`);
+    }
   }
 
   setVisible(v: boolean): void {

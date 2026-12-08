@@ -599,3 +599,18 @@ input[type='range'] { accent-color: var(--accent); height: 26px; }
 .ideas .none { margin: 0; align-self: center; grid-column: 1 / -1; }
 #tempoVal.ramping { color: var(--accent); }
 .setup .pair input.off { opacity: 0.35; }
+
+/* Notes played on the MIDI keyboard: a dot on the key, coloured by its relation to the chord. */
+.k .dot { display: none; stroke: #111; stroke-width: 1.5; }
+.k[class*='p-'] .dot { display: inline; }
+.k.p-chord .dot { fill: #3ddc84; }
+.k.p-tension .dot { fill: #4aa8ff; }
+.k.p-avoid .dot { fill: #ffd84a; }
+.k.p-outside .dot { fill: #ff5a5a; }
+.k.p-neutral .dot { fill: #fff; }
+.midi-stats { color: var(--muted); }
+.midi-stats b { font-weight: 600; }
+.midi-stats .c { color: #3ddc84; }
+.midi-stats .t { color: #4aa8ff; }
+.midi-stats .o { color: #ff5a5a; }
+.ghost.midi-on { border-color: #3ddc84; color: #3ddc84; }

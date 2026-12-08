@@ -32,6 +32,8 @@ export interface Prefs {
   showKeys: boolean;
   showIdeas: boolean;
   panelHidden: boolean;
+  /** Listen to a MIDI keyboard. */
+  midi: boolean;
 }
 
 export const MAX_PINS = 3;
@@ -71,6 +73,7 @@ export const loadPrefs = (): Prefs => ({
   showKeys: true,
   showIdeas: false,
   panelHidden: false,
+  midi: false,
   ...read<Partial<Prefs>>(PREFS),
 });
 export const savePrefs = (p: Prefs): void => write(PREFS, p);

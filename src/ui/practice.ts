@@ -9,7 +9,8 @@ import { REHARM_LEVELS, sameChords, type ReharmLevel } from '../engine/reharm';
 import type { Part } from '../engine/types';
 import { KEY_TONICS, keyName, parseKey, type Key } from '../theory/keys';
 import { noteName, pitchClass } from '../theory/notes';
-import { KeyStrip } from './keyStrip';
+import { MidiInput } from '../engine/midiIn';
+import { KeyStrip, type PlayedClass } from './keyStrip';
 import { LeadSheet, prettySymbol } from './leadSheet';
 import { openPicker } from './picker';
 import { openReference } from './reference';
@@ -57,12 +58,13 @@ export function mountPractice(root: HTMLElement): void {
             <div class="beats" id="beats"></div>
           </div>
           <div class="line2">
-            <div class="info"><span id="pos">–</span><span class="keychange" id="keychange"></span><span class="status" id="status"></span></div>
+            <div class="info"><span id="pos">–</span><span class="keychange" id="keychange"></span><span class="midi-stats" id="midiStats"></span><span class="status" id="status"></span></div>
             <div class="tools">
               <button id="libBtn" class="ghost" title="Scales, chords, progressions and licks">Library</button>
               <button id="ideasBtn" class="ghost" title="Scale ideas">Ideas</button>
               <button id="scalesBtn" class="ghost" title="Scale names on the sheet">Scales</button>
               <button id="keysBtn" class="ghost" title="Keyboard">Keys</button>
+              <button id="midiBtn" class="ghost" title="Show what you play on a MIDI keyboard">MIDI</button>
             </div>
           </div>
         </header>
@@ -311,6 +313,7 @@ export function mountPractice(root: HTMLElement): void {
     if (earHidden()) {
       ideas = null;
       keys.show(new Map());
+      showPlayed();
       sheet.markArea(null);
       $('ideas').innerHTML = '<p class="none">Ear training: ideas and keyboard come back when you stop.</p>';
       return;
@@ -319,6 +322,7 @@ export function mountPractice(root: HTMLElement): void {
     // The keyboard shows the chosen idea; the chord's own scale when none is chosen.
     const picked = kb.level === 'chord' && kb.index === 0 ? undefined : pickedIdea();
     keys.update(cc, c.key, picked);
+    showPlayed();
     sheet.markArea(ideas?.section ? ideas.section.area.bars : null);
     if (!ideas) return;
     const col = (level: Level, title: string, list: readonly ScaleIdea[], empty: string) => `
@@ -430,6 +434,7 @@ export function mountPractice(root: HTMLElement): void {
     $('beats').innerHTML = Array.from({ length: p.chart.time.beats }, (_, i) => `<i class="${i === p.beat ? 'on' : ''}"></i>`).join('');
     showKeyChange(p);
     syncKeySelect(p.chart.key);
+    midiPosition(p);
   };
   player.onStatus = (s, detail) => {
     playBtn.textContent = s === 'stopped' ? 'Play' : s === 'loading' ? 'Loading…' : 'Stop';
@@ -438,6 +443,7 @@ export function mountPractice(root: HTMLElement): void {
     if (s === 'stopped') {
       // A ramp may have sped things up: come back to the tempo you set.
       setTempo(baseTempo);
+      midiPosition(null);
       lastShown = '';
       revealed = true;
       overlayOpen = false;
@@ -546,6 +552,75 @@ export function mountPractice(root: HTMLElement): void {
       practice: (id, key) => applySetup({ ...currentSetup(), chart: id, key, style: getProgression(id)?.styles[0] ?? style, tempo: getProgression(id)?.tempo ?? Number(tempo.value) }),
     });
 
+  // ---------- MIDI input ----------
+
+  const midi = new MidiInput();
+  /** Notes per class in the chorus being played, and the summary of the last one. */
+  let counts = { chord: 0, tension: 0, avoid: 0, outside: 0 };
+  let countsChorus = -1;
+  let playing: { chorus: number; countIn: boolean } | null = null;
+
+  function classify(m: number): PlayedClass {
+    if (earHidden()) return 'neutral';
+    return keys.marks.get(m % 12)?.role ?? 'outside';
+  }
+  function showPlayed() {
+    keys.played(new Map([...midi.held].map((m) => [m, classify(m)])));
+  }
+  function showStats(chorus: number) {
+    const total = counts.chord + counts.tension + counts.avoid + counts.outside;
+    if (!total || earHidden()) return;
+    const pct = (n: number) => Math.round((n / total) * 100);
+    $('midiStats').innerHTML = `chorus ${chorus + 1}: <b class="c">${pct(counts.chord)}% chord</b> · <b class="t">${pct(counts.tension)}% tension</b> · <b class="o">${pct(counts.outside + counts.avoid)}% out</b> <small>(${total})</small>`;
+  }
+  midi.onChange = showPlayed;
+  midi.onNoteOn = (m) => {
+    if (!playing || playing.countIn) return;
+    const cls = classify(m);
+    if (cls !== 'neutral') counts[cls]++;
+  };
+  midi.onDevices = (names) => {
+    $('midiBtn').title = names.length ? `MIDI: ${names.join(', ')}` : 'MIDI: no keyboard connected';
+    $('midiBtn').textContent = prefs.midi ? (names.length ? 'MIDI ●' : 'MIDI ○') : 'MIDI';
+  };
+  /** Called on every position: closes the chorus's stats when a new one starts. */
+  function midiPosition(p: Position | null) {
+    if (!p) {
+      if (playing && countsChorus >= 0) showStats(countsChorus);
+      playing = null;
+      countsChorus = -1;
+      counts = { chord: 0, tension: 0, avoid: 0, outside: 0 };
+      return;
+    }
+    playing = { chorus: p.chorus, countIn: p.countIn };
+    if (p.countIn) return;
+    if (p.chorus !== countsChorus) {
+      if (countsChorus >= 0) showStats(countsChorus);
+      countsChorus = p.chorus;
+      counts = { chord: 0, tension: 0, avoid: 0, outside: 0 };
+    }
+  }
+  async function setMidi(on: boolean) {
+    prefs.midi = on;
+    savePrefs(prefs);
+    $('midiBtn').classList.toggle('midi-on', on);
+    $('midiBtn').classList.toggle('off', !on);
+    if (!on) {
+      midi.stop();
+      $('midiStats').textContent = '';
+      return;
+    }
+    const err = await midi.start();
+    if (err) {
+      $('status').textContent = err;
+      prefs.midi = false;
+      savePrefs(prefs);
+      $('midiBtn').classList.remove('midi-on');
+      $('midiBtn').classList.add('off');
+    }
+  }
+  $('midiBtn').onclick = () => void setMidi(!prefs.midi);
+
   // ---------- Layout and view toggles ----------
 
   /** Docked setup when stopped (unless hidden); shelved while playing, opened over the stage on demand. */
@@ -595,5 +670,7 @@ export function mountPractice(root: HTMLElement): void {
 
   applyPrefs();
   renderPins();
+  if (prefs.midi) void setMidi(true);
+  else $('midiBtn').classList.add('off');
   applySetup(loadLast() ?? { chart: PROGRESSIONS[0]!.id });
 }
