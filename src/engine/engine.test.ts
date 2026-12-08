@@ -7,6 +7,7 @@ import { mod, pitchClass } from '../theory/notes';
 import { BASS_HI, BASS_LO, walk } from './bass';
 import { barContext, voice, voicingIntervals } from './harmony';
 import { getStyle } from './styles';
+import { rampedTempo } from './player';
 import { seededRng, type StyleState } from './types';
 
 const pcs = (sym: string) => {
@@ -106,5 +107,16 @@ describe('styles', () => {
       }
     }
     void intervalPc;
+  });
+});
+
+describe('tempo ramp', () => {
+  it('speeds up after every N choruses and stops at the ceiling', () => {
+    const ramp = { step: 5, every: 2, max: 132 };
+    expect(rampedTempo(120, null, 0)).toBe(120);
+    expect(rampedTempo(120, ramp, 0)).toBe(120); // after chorus 1: not yet
+    expect(rampedTempo(120, ramp, 1)).toBe(125); // after chorus 2
+    expect(rampedTempo(130, ramp, 3)).toBe(132); // capped
+    expect(rampedTempo(132, ramp, 5)).toBe(132);
   });
 });

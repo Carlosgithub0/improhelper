@@ -597,3 +597,5 @@ input[type='range'] { accent-color: var(--accent); height: 26px; }
 .cell.hide > * { visibility: hidden; }
 .cell.hide::before { content: '?'; position: absolute; inset: 0; display: flex; align-items: center; padding-left: 6px; font-size: 1.6rem; color: var(--line); font-weight: 700; }
 .ideas .none { margin: 0; align-self: center; grid-column: 1 / -1; }
+#tempoVal.ramping { color: var(--accent); }
+.setup .pair input.off { opacity: 0.35; }

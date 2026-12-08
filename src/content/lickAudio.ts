@@ -109,9 +109,10 @@ export function lickNotes(tune: TuneObject, timeline: LickTimeline, o: LickPlayO
     const barLen = tune.getBarLength() || 1;
     for (const c of timeline.chords) {
       const chord = parseChord(o.semis ? transposeChordSymbol(c.symbol, o.from, o.to) : c.symbol);
-      const notes = voice(chord, prev, 46, 66);
+      // Around middle C, under the melody (an octave lower sounded muddy).
+      const notes = voice(chord, prev, 55, 76);
       prev = notes;
-      const bass = nearest(pitchClass(chord.bass ?? chord.root), 40, 33, 45);
+      const bass = nearest(pitchClass(chord.bass ?? chord.root), 45, 38, 50);
       // Re-strike at each new bar while the chord lasts.
       for (let at = c.start; at < c.start + c.dur - 1e-6; at += barLen) {
         const dur = Math.min(barLen, c.start + c.dur - at) * secPerWhole;

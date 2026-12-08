@@ -101,7 +101,7 @@ The visuals stay in time with the audio through the Tone.js Transport plus `Tone
    - **Chord → scale:** 19 chord types on any root, ranked scales with avoid notes; tap one to explore it.
    - **Progressions:** the lead sheet in any key with roman numerals (secondary dominants and tritone subs named by target), cadences and key areas outlined on the sheet, whole-form scales, "Practise this".
    - **Licks:** 23 licks in ABC (`content/licks`): named vocabulary (The Lick, Coltrane 1–2–3–5 cells, Barry Harris bebop scale, Pat Martino minor conversion, McCoy Tyner fourths, So What voicings, gospel crush, Picardy third, Neapolitan sixth, Mario cadence, "Shave and a haircut"…) plus idiomatic lines; notation in any key, playback with chords, tempo and swing, the note being played highlighted. No transcriptions of recorded solos: they're copyrighted and couldn't be checked note for note.
-8. **Practice features.** Key cycling, tempo ramp, remembered settings, keeping the screen awake.
+8. ✅ **Practice features.** Key cycling, tempo ramp (Speed up: +2 or +4 bpm every chorus, +5 every 2, +10 every 4, up to a ceiling; Stop returns to your tempo), remembered settings and pins, keeping the screen awake.
 9. **MIDI input.** Show the notes you play on the keyboard strip, coloured by how they relate to the current chord (chord tone, tension or outside). Optional stats per chorus.
 
 ## Added along the way

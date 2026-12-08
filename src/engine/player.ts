@@ -42,6 +42,18 @@ export interface PreviewNote {
   readonly tag?: number;
 }
 
+export interface TempoRamp {
+  readonly step: number;
+  readonly every: number;
+  readonly max: number;
+}
+
+/** Tempo after a chorus ends, under a ramp (choruses counted from 0). */
+export function rampedTempo(bpm: number, ramp: TempoRamp | null, finishedChorus: number): number {
+  if (!ramp || ramp.step <= 0 || (finishedChorus + 1) % ramp.every !== 0 || bpm >= ramp.max) return bpm;
+  return Math.min(ramp.max, bpm + ramp.step);
+}
+
 export type PlayerStatus = 'stopped' | 'loading' | 'playing';
 
 interface Queued {
@@ -84,6 +96,10 @@ export class Player {
   private state: StyleState = {};
 
   tempo = 140;
+  /** Speed up by `step` bpm after every `every` choruses, up to `max`; null for a steady tempo. */
+  ramp: TempoRamp | null = null;
+  /** Called when the ramp changes the tempo. */
+  onTempo?: (bpm: number) => void;
   countInBars = 1;
   private readonly volumes: Record<Part, number> = { drums: 0.7, bass: 0.85, harmony: 0.6 };
 
@@ -431,6 +447,13 @@ export class Player {
     if (this.bar >= chart.bars.length) {
       this.bar = 0;
       const finished = this.chorus++;
+      const bpm = rampedTempo(this.tempo, this.ramp, finished);
+      if (bpm !== this.tempo) {
+        this.tempo = bpm;
+        // Announce it when the new chorus is heard, not when it is scheduled.
+        const delay = Math.max(0, (this.nextBarTime - this.ctx!.currentTime) * 1000);
+        setTimeout(() => this.status === 'playing' && this.onTempo?.(bpm), delay);
+      }
       let next: Key | undefined;
       if (this.pendingKey) next = this.pendingKey;
       else if (changesAfter(this.keyPlan, finished) && this.key) next = this.plannedKey ?? nextKeyInPlan(this.key, this.keyPlan);

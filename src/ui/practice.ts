@@ -4,7 +4,7 @@ import { STYLE_INFO, styleName, type StyleId } from '../content/styles';
 import { scaleFor } from '../engine/harmony';
 import { IdeasEngine, ideaName, type Ideas, type ScaleIdea } from '../engine/ideas';
 import { KEY_STEPS, NO_KEY_PLAN, parseKeyList, type KeyStep } from '../engine/keyPlan';
-import { Player, type Position } from '../engine/player';
+import { Player, type Position, type TempoRamp } from '../engine/player';
 import { REHARM_LEVELS, sameChords, type ReharmLevel } from '../engine/reharm';
 import type { Part } from '../engine/types';
 import { KEY_TONICS, keyName, parseKey, type Key } from '../theory/keys';
@@ -28,6 +28,13 @@ const CUES = [
   { v: 4, label: '4 bars ahead' },
 ];
 const SURPRISE = '__surprise';
+const RAMPS: { id: string; label: string; ramp: Omit<TempoRamp, 'max'> | null }[] = [
+  { id: 'off', label: 'Steady', ramp: null },
+  { id: '2x1', label: '+2 every chorus', ramp: { step: 2, every: 1 } },
+  { id: '4x1', label: '+4 every chorus', ramp: { step: 4, every: 1 } },
+  { id: '5x2', label: '+5 every 2 choruses', ramp: { step: 5, every: 2 } },
+  { id: '10x4', label: '+10 every 4 choruses', ramp: { step: 10, every: 4 } },
+];
 
 /**
  * Practice screen: status strip, lead sheet, optional scale ideas and keyboard; the setup
@@ -86,6 +93,12 @@ export function mountPractice(root: HTMLElement): void {
             <input id="customKeys" type="text" placeholder="C Eb Gb A" hidden>
           </span>
         </label>
+        <label>Speed up · up to bpm
+          <span class="pair">
+            <select id="ramp">${RAMPS.map((r) => `<option value="${r.id}">${r.label}</option>`).join('')}</select>
+            <input id="rampMax" type="number" min="40" max="320" step="2" title="Up to (bpm)">
+          </span>
+        </label>
         <label>Reharmonize <select id="reharm">${REHARM_LEVELS.map((l) => `<option value="${l.id}">${l.label}</option>`).join('')}</select></label>
         <label id="cueRow">Show new chords <select id="cue">${CUES.map((c) => `<option value="${c.v}">${c.label}</option>`).join('')}</select></label>
         <label class="check"><input id="ear" type="checkbox"> Ear training: hide chords until heard</label>
@@ -116,6 +129,8 @@ export function mountPractice(root: HTMLElement): void {
   const reharmSel = $<HTMLSelectElement>('reharm');
   const cueSel = $<HTMLSelectElement>('cue');
   const earBox = $<HTMLInputElement>('ear');
+  const rampSel = $<HTMLSelectElement>('ramp');
+  const rampMax = $<HTMLInputElement>('rampMax');
   const playBtn = $<HTMLButtonElement>('play');
   const volumeInputs = [...root.querySelectorAll<HTMLInputElement>('input[data-part]')];
   const sheet = new LeadSheet($('sheet'));
@@ -142,7 +157,7 @@ export function mountPractice(root: HTMLElement): void {
       chart: chart.id,
       style,
       key: keySel.value,
-      tempo: Number(tempo.value),
+      tempo: baseTempo,
       every: everySel.value,
       everyN: Number(everyN.value) || 3,
       step: stepSel.value as KeyStep,
@@ -151,6 +166,8 @@ export function mountPractice(root: HTMLElement): void {
       reharm: Number(reharmSel.value) as ReharmLevel,
       cue: Number(cueSel.value),
       ear: earBox.checked,
+      ramp: rampSel.value,
+      rampMax: Number(rampMax.value) || undefined,
     };
   }
 
@@ -173,6 +190,8 @@ export function mountPractice(root: HTMLElement): void {
     if (s.reharm !== undefined) reharmSel.value = String(s.reharm);
     if (s.cue !== undefined) cueSel.value = String(s.cue);
     if (s.ear !== undefined) earBox.checked = s.ear;
+    rampSel.value = s.ramp && RAMPS.some((r) => r.id === s.ramp) ? s.ramp : rampSel.value || 'off';
+    rampMax.value = String(s.rampMax ?? Math.min(320, Number(tempo.value) + 40));
     for (const input of volumeInputs) {
       const part = input.dataset.part as Part;
       const v = s.volumes?.[part] ?? player.getVolume(part);
@@ -182,6 +201,7 @@ export function mountPractice(root: HTMLElement): void {
     revealed = !earBox.checked;
     applyKeyPlan();
     applyReharm();
+    applyRamp();
     showIdle();
     changed();
   }
@@ -192,11 +212,27 @@ export function mountPractice(root: HTMLElement): void {
     $('styleBtn').textContent = styleName(id);
   }
 
+  /** The tempo you set; a ramp speeds up from here and Stop comes back to it. */
+  let baseTempo = 120;
   function setTempo(v: number) {
     v = Math.max(40, Math.min(320, v));
-    tempo.value = String(v);
+    baseTempo = v;
+    showTempo(v);
     player.tempo = v;
+  }
+  function showTempo(v: number) {
+    tempo.value = String(v);
     $('tempoVal').textContent = `${v}`;
+    const r = player.ramp;
+    $('tempoVal').classList.toggle('ramping', !!r && player.status !== 'stopped');
+  }
+
+  function applyRamp() {
+    const r = RAMPS.find((x) => x.id === rampSel.value)?.ramp ?? null;
+    rampMax.classList.toggle('off', !r);
+    rampMax.disabled = !r;
+    const max = Math.max(40, Math.min(320, Number(rampMax.value) || baseTempo + 40));
+    player.ramp = r ? { ...r, max } : null;
   }
 
   function applyKeyPlan() {
@@ -229,7 +265,7 @@ export function mountPractice(root: HTMLElement): void {
         .map((p, i) =>
           p
             ? `<div class="pin"><button class="pin-load" data-i="${i}"><b>${getProgression(p.chart)?.title ?? p.chart}</b>
-                 <small>${styleName(p.style)} · ${p.key} · ${p.tempo}${p.every !== '0' ? ' · keys ↻' : ''}${p.reharm ? ' · reharm' : ''}${p.ear ? ' · ear' : ''}</small></button>
+                 <small>${styleName(p.style)} · ${p.key} · ${p.tempo}${p.every !== '0' ? ' · keys ↻' : ''}${p.ramp && p.ramp !== 'off' ? ' · ↗' : ''}${p.reharm ? ' · reharm' : ''}${p.ear ? ' · ear' : ''}</small></button>
                  <button class="pin-del" data-i="${i}" aria-label="Unpin">✕</button></div>`
             : '',
         )
@@ -400,6 +436,8 @@ export function mountPractice(root: HTMLElement): void {
     playBtn.classList.toggle('active', s !== 'stopped');
     $('status').textContent = detail ?? '';
     if (s === 'stopped') {
+      // A ramp may have sped things up: come back to the tempo you set.
+      setTempo(baseTempo);
       lastShown = '';
       revealed = true;
       overlayOpen = false;
@@ -473,6 +511,11 @@ export function mountPractice(root: HTMLElement): void {
       changed();
     };
   }
+  rampSel.onchange = rampMax.onchange = () => {
+    applyRamp();
+    changed();
+  };
+  player.onTempo = (bpm) => showTempo(bpm);
   reharmSel.onchange = cueSel.onchange = () => {
     applyReharm();
     changed();

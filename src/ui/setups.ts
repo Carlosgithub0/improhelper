@@ -19,6 +19,9 @@ export interface Setup {
   /** Reharmonization level 0–3 and how many bars ahead changes show (older pins lack these). */
   readonly reharm?: ReharmLevel;
   readonly cue?: number;
+  /** Tempo ramp id ("off", "2x1"…) and its ceiling. */
+  readonly ramp?: string;
+  readonly rampMax?: number;
   /** Ear training: chords hidden until heard. */
   readonly ear?: boolean;
 }
